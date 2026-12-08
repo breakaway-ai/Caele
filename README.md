@@ -100,31 +100,44 @@ Eso crea a Vale, Ana y Luis ya confirmados. Los grupos se arman desde la app. En
 
 ## Variables
 
-Están en `.env.example`, sin secretos.
+Están en `.env.example`, sin secretos. El proyecto de Supabase es el ref **`webnxjozppmkeuylsvdj`** (`https://webnxjozppmkeuylsvdj.supabase.co`).
 
-| Variable | Para qué |
-| --- | --- |
-| `DATA_MODE` | `mock` o `supabase` |
-| `SESSION_SECRET` | Firma la cookie del modo mock |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Solo con `DATA_MODE=supabase` |
-| `APP_URL` | Origen público, sin diagonal final |
-| `PEY_MODE` | `mock` o `live` |
-| `PEY_API_KEY`, `PEY_WEBHOOK_SECRET` | Portal de pey. El secreto también firma la simulación |
-| `DEMO_CHARGE_CENTS` | Centavos reales del cobro. `1` para la demo. Vacío cobra la deuda |
-| `AI_GATEWAY_API_KEY`, `AI_GATEWAY_MODEL` | Vercel AI Gateway. Sin llave, el bot usa el lector de frases |
-| `WHATSAPP_MODE` | `mock` o `live` |
-| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_GRAPH_VERSION` | Cloud API de Meta |
-| `BOT_WHATSAPP` | Número del bot para un enlace `wa.me`, solo dígitos |
+| Variable | Live en Vercel | Para qué |
+| --- | --- | --- |
+| `DATA_MODE` | `supabase` | `mock` usa JSON local. `supabase` usa Postgres |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://webnxjozppmkeuylsvdj.supabase.co` | URL del proyecto |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | la anon / publishable | Cliente y Realtime. Es pública |
+| `SUPABASE_SERVICE_ROLE_KEY` | la service role | Escrituras del servidor. Nunca al navegador |
+| `APP_URL` | `https://tu-dominio` | Origen público, sin diagonal final. Si se omite, se usa `VERCEL_PROJECT_PRODUCTION_URL` (la pone Vercel) |
+| `PEY_MODE` | `live` | `mock` no llama a api.pey.mx |
+| `PEY_API_KEY` | la API key | `Authorization: Bearer` contra pey |
+| `PEY_WEBHOOK_SECRET` | el `whsec_…` | Firma Standard Webhooks. También firma la simulación |
+| `DEMO_CHARGE_CENTS` | `1` en la demo, vacía después | Centavos que viajan a pey. Vacía cobra la deuda real |
+| `AI_GATEWAY_API_KEY` | la llave del gateway | Tickets y frases libres. Sin ella el bot usa el lector fijo |
+| `AI_GATEWAY_MODEL` | `anthropic/claude-sonnet-5.5` | Id `proveedor/modelo` del gateway |
+| `WHATSAPP_MODE` | `live` | `mock` deja el simulador en `/app/chat` |
+| `WHATSAPP_TOKEN` | token de la Cloud API | Envío de mensajes |
+| `WHATSAPP_PHONE_NUMBER_ID` | id del número | Graph API |
+| `WHATSAPP_APP_SECRET` | secreto de la app de Meta | Firma `X-Hub-Signature-256` |
+| `META_APP_SECRET` | el mismo secreto | Alternativa a `WHATSAPP_APP_SECRET`. Si van las dos, tienen que coincidir |
+| `WHATSAPP_VERIFY_TOKEN` | el que pongas en Meta | Verificación del webhook (`hub.verify_token`) |
+| `WHATSAPP_GRAPH_VERSION` | `v25.0` | Versión de Graph |
+| `BOT_WHATSAPP` | opcional | Número del bot, solo dígitos, para un enlace `wa.me`. La app no lo lee hoy |
+| `SESSION_SECRET` | no hace falta en live | Solo firma la cookie cuando `DATA_MODE=mock` |
 
 En pey, el webhook de la API key apunta a `{APP_URL}/api/pey`. En Meta, el de WhatsApp apunta a `{APP_URL}/api/whatsapp` y el verify token es `WHATSAPP_VERIFY_TOKEN`.
 
+## Despliegue en Vercel
+
+El repo de la org es `breakaway-ai/caele`, igual que `breakaway-ai/pa-llevar`: Vercel despliega desde GitHub. En el proyecto de Vercel pon las variables de la tabla con los valores de la columna Live. Aplica `supabase/migrations/0001_init.sql` en el proyecto `webnxjozppmkeuylsvdj` antes del primer uso real, y en Authentication desactiva *Confirm email* (o deja el callback `/auth/callback` en las Redirect URLs).
+
 ## Qué falta para producción
 
-1. Proyecto Supabase, aplicar la migración, `DATA_MODE=supabase`, y desactivar la confirmación de correo (o dejar el callback `/auth/callback`).
+1. Aplicar la migración en Supabase `webnxjozppmkeuylsvdj`, `DATA_MODE=supabase`, y desactivar la confirmación de correo (o dejar el callback `/auth/callback`).
 2. API key de pey con cuenta CoDi, `PEY_MODE=live`, secreto del webhook y la URL pública. Quitar `DEMO_CHARGE_CENTS` cuando ya no sea demo.
 3. Cada quien registra su CLABE y espera a que Banxico la pase a `ACTIVE`.
 4. App de Meta en modo live: token, phone number id, secreto y webhook. `WHATSAPP_MODE=live`.
 5. `AI_GATEWAY_API_KEY` si quieren lectura de tickets y frases libres.
-6. Desplegar en Vercel. `APP_URL` puede omitirse si existe `VERCEL_PROJECT_PRODUCTION_URL`.
+6. Conectar el repo a Vercel. `APP_URL` puede omitirse si existe `VERCEL_PROJECT_PRODUCTION_URL`.
 
 El material para el jurado está en `docs/entrega/`: descripción, guion de 3 minutos y cómo probarlo.
