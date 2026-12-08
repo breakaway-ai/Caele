@@ -1,0 +1,4 @@
+-- The mock app seeds itself the first time it runs (Vale, Ana, Luis, Sofi).
+-- With Supabase, create those users from the dashboard or with
+-- scripts/seed-supabase.mjs once the service role key is set.
+-- Do not insert into auth.users from this file: the columns move between versions.
