@@ -123,6 +123,8 @@ const approvalFrom = (row: Row): Approval => ({
   status: row.status as Approval["status"],
   channel: (row.channel as Approval["channel"]) ?? null,
   decidedAt: (row.decided_at as string | null) ?? null,
+  notifyStatus: (row.notify_status as Approval["notifyStatus"]) ?? null,
+  notifyError: (row.notify_error as string | null) ?? null,
 });
 
 const transferFrom = (row: Row): Transfer => ({
@@ -144,6 +146,7 @@ const transferFrom = (row: Row): Transfer => ({
   paidAt: (row.paid_at as string | null) ?? null,
   trackingKey: (row.tracking_key as string | null) ?? null,
   failure: (row.failure as string | null) ?? null,
+  notifyError: (row.notify_error as string | null) ?? null,
 });
 
 const draftFrom = (row: Row): BotDraft => {
@@ -397,6 +400,22 @@ export class SupabaseRepo implements Repo {
     );
   }
 
+  async setApprovalNotice(
+    settlementId: string,
+    memberId: string,
+    status: Approval["notifyStatus"],
+    error: string | null,
+  ) {
+    if (!status) return;
+    await ok(
+      this.db
+        .from("approvals")
+        .update({ notify_status: status, notify_error: error })
+        .eq("settlement_id", settlementId)
+        .eq("member_id", memberId),
+    );
+  }
+
   async transfers(settlementId: string) {
     return (await rows<Row>(this.db.from("transfers").select("*").eq("settlement_id", settlementId))).map(transferFrom);
   }
@@ -428,6 +447,10 @@ export class SupabaseRepo implements Repo {
 
   async updateTransfer(transfer: Transfer) {
     await ok(this.db.from("transfers").update(transferRow(transfer)).eq("id", transfer.id));
+  }
+
+  async setTransferNotice(transferId: string, error: string | null) {
+    await ok(this.db.from("transfers").update({ notify_error: error }).eq("id", transferId));
   }
 
   async recordEvent(event: PeyEvent) {
@@ -484,6 +507,20 @@ export class SupabaseRepo implements Repo {
   async hasMessage(waMessageId: string) {
     const row = await maybe<Row>(this.db.from("bot_messages").select("id").eq("wa_message_id", waMessageId).maybeSingle());
     return !!row;
+  }
+
+  async lastInboundAt(phone10: string) {
+    const row = await maybe<Row>(
+      this.db
+        .from("bot_messages")
+        .select("created_at")
+        .eq("phone10", phone10)
+        .eq("direction", "in")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    );
+    return row ? String(row.created_at) : null;
   }
 
   async draft(phone10: string) {

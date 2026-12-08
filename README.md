@@ -90,6 +90,8 @@ supabase db push
 
 Crea perfiles, grupos, miembros, gastos, actividad, resoluciones, cobros, eventos de pey y el borrador del bot. Activa RLS, deja `pey_events` y los mensajes del bot solo para el service role, y publica `transfers`, `settlements` y `approvals` en Realtime.
 
+`supabase/migrations/0002_whatsapp_notify.sql` agrega el estado del aviso de WhatsApp en cada aprobación y el error de aviso en cada cobro. Sin esa columna la resolución sigue funcionando; la pantalla solo no puede mostrar si la plantilla salió.
+
 `supabase/seed.sql` no inserta usuarios: las columnas de `auth.users` cambian de versión. Con la service role:
 
 ```bash
@@ -115,28 +117,62 @@ Están en `.env.example`, sin secretos. El proyecto de Supabase es el ref **`web
 | `DEMO_CHARGE_CENTS` | `1` en la demo, vacía después | Centavos que viajan a pey. Vacía cobra la deuda real |
 | `AI_GATEWAY_API_KEY` | la llave del gateway | Tickets y frases libres. Sin ella el bot usa el lector fijo |
 | `AI_GATEWAY_MODEL` | `anthropic/claude-sonnet-5.5` | Id `proveedor/modelo` del gateway |
-| `WHATSAPP_MODE` | `live` | `mock` deja el simulador en `/app/chat` |
-| `WHATSAPP_TOKEN` | token de la Cloud API | Envío de mensajes |
-| `WHATSAPP_PHONE_NUMBER_ID` | id del número | Graph API |
+| `WHATSAPP_MODE` | `live` | `mock` deja el simulador en `/app/chat` y no llama a Graph |
+| `WHATSAPP_TOKEN` | token permanente del System User | Envío de mensajes y alta de plantillas. El token de 24 h del panel no sirve |
+| `WHATSAPP_PHONE_NUMBER_ID` | id del número | Graph API, envío |
+| `WHATSAPP_BUSINESS_ACCOUNT_ID` | id de la cuenta de WhatsApp Business (WABA) | Alta de plantillas. El envío no lo usa |
 | `WHATSAPP_APP_SECRET` | secreto de la app de Meta | Firma `X-Hub-Signature-256` |
 | `META_APP_SECRET` | el mismo secreto | Alternativa a `WHATSAPP_APP_SECRET`. Si van las dos, tienen que coincidir |
 | `WHATSAPP_VERIFY_TOKEN` | el que pongas en Meta | Verificación del webhook (`hub.verify_token`) |
 | `WHATSAPP_GRAPH_VERSION` | `v25.0` | Versión de Graph |
+| `WHATSAPP_TEMPLATE_LANGUAGE` | `es_MX` | Opcional. Idioma de las plantillas |
+| `WHATSAPP_TEMPLATE_APROBACION` | `caele_aprobacion` | Opcional. Nombre en Meta si no usas el de fábrica |
+| `WHATSAPP_TEMPLATE_COBRO` | `caele_cobro` | Opcional |
+| `WHATSAPP_TEMPLATE_SALDADO` | `caele_saldado` | Opcional |
+| `WHATSAPP_TEMPLATE_INVITACION` | `caele_invitacion` | Opcional |
+| `WHATSAPP_TEMPLATE_PAGO` | `caele_pago` | Opcional |
+| `WHATSAPP_TEMPLATE_RECORDATORIO` | `caele_recordatorio` | Opcional |
 | `BOT_WHATSAPP` | opcional | Número del bot, solo dígitos, para un enlace `wa.me`. La app no lo lee hoy |
 | `SESSION_SECRET` | no hace falta en live | Solo firma la cookie cuando `DATA_MODE=mock` |
 
 En pey, el webhook de la API key apunta a `{APP_URL}/api/pey`. En Meta, el de WhatsApp apunta a `{APP_URL}/api/whatsapp` y el verify token es `WHATSAPP_VERIFY_TOKEN`.
 
+## WhatsApp en vivo
+
+Meta solo deja texto libre durante 24 horas desde el último mensaje de esa persona. Una invitación, un “aprueba esta resolución”, un cobro CoDi, un recordatorio de CLABE o un “ya quedó saldado” le puede llegar a alguien que nunca le escribió al bot. Fuera de la ventana Cáele manda una plantilla UTILITY; dentro, el mismo texto en libre. En `WHATSAPP_MODE=mock` no hay llamada a Graph y `/app/chat` sigue mostrando la conversación. Si la plantilla falla, el error queda en el log y en la tarjeta de esa persona en la resolución. La resolución no se cancela por eso.
+
+Los cuerpos exactos, los ejemplos de cada variable y el botón **Apruebo** están en [`docs/whatsapp-plantillas.md`](docs/whatsapp-plantillas.md). Un toque en ese botón llega como el texto `Apruebo` y cuenta igual que escribir `apruebo`.
+
+Checklist, en orden, para `https://caele-gamma.vercel.app`:
+
+1. En [developers.facebook.com](https://developers.facebook.com/apps) crea una app tipo Business y agrégale el producto WhatsApp.
+2. En el administrador de WhatsApp anota el **Phone number ID** (`WHATSAPP_PHONE_NUMBER_ID`) y el **WhatsApp Business Account ID** (`WHATSAPP_BUSINESS_ACCOUNT_ID`). El número de prueba del panel solo escribe a una lista de destinatarios y su token caduca a las 24 horas. Para el grupo de verdad hace falta un número propio.
+3. Token permanente: en el Business Manager, Configuración → Usuarios → Usuarios del sistema. Crea un system user administrador, asígnale la app y la cuenta de WhatsApp, y genera un token sin caducidad con `whatsapp_business_messaging` y `whatsapp_business_management`. Ese valor es `WHATSAPP_TOKEN`. No uses el token temporal de “API Setup”.
+4. Secreto de la app: la app → Configuración → Básica → Clave secreta. `WHATSAPP_APP_SECRET`. Si también llenas `META_APP_SECRET`, tiene que ser el mismo.
+5. Inventa `WHATSAPP_VERIFY_TOKEN` (en el ejemplo es `caele-verify`).
+6. En la app de Meta, WhatsApp → Configuración → Webhook: URL de devolución `https://caele-gamma.vercel.app/api/whatsapp`, el mismo verify token, y suscripción al campo **messages**.
+7. En Vercel: `WHATSAPP_MODE=live`, el token, el phone number id, el WABA id, el secreto, el verify token, `WHATSAPP_GRAPH_VERSION=v25.0` y `APP_URL=https://caele-gamma.vercel.app`. Las ligas de las plantillas salen de `APP_URL`.
+8. Aplica `supabase/migrations/0002_whatsapp_notify.sql` en el proyecto (además de `0001_init.sql` si aún no está).
+9. Crea las plantillas, desde la raíz del repo, con el token y el WABA id en el entorno:
+
+   ```bash
+   node scripts/create-whatsapp-templates.mjs
+   ```
+
+   `--dry-run` imprime el JSON y no llama a Meta. También se pueden crear a mano en WhatsApp Manager con los textos de `docs/whatsapp-plantillas.md`.
+10. Espera a que cada plantilla esté **Approved**. Utilidad suele tardar minutos. Hasta entonces, quien esté fuera de las 24 horas verá el fallo en la resolución; el saldo y los cobros CoDi siguen.
+11. Desde un celular, mándale un mensaje al número del bot. En los logs de Vercel tiene que aparecer el POST a `/api/whatsapp`. Responder dentro de las 24 horas sale como texto. Proponer una resolución a alguien que nunca escribió sale como `caele_aprobacion`.
+
 ## Despliegue en Vercel
 
-El repo de la org es `breakaway-ai/caele`, igual que `breakaway-ai/pa-llevar`: Vercel despliega desde GitHub. En el proyecto de Vercel pon las variables de la tabla con los valores de la columna Live. Aplica `supabase/migrations/0001_init.sql` en el proyecto `webnxjozppmkeuylsvdj` antes del primer uso real, y en Authentication desactiva *Confirm email* (o deja el callback `/auth/callback` en las Redirect URLs).
+El repo de la org es `breakaway-ai/caele`, igual que `breakaway-ai/pa-llevar`: Vercel despliega desde GitHub. En el proyecto de Vercel pon las variables de la tabla con los valores de la columna Live. Aplica `supabase/migrations/0001_init.sql` y `0002_whatsapp_notify.sql` en el proyecto `webnxjozppmkeuylsvdj` antes del primer uso real, y en Authentication desactiva *Confirm email* (o deja el callback `/auth/callback` en las Redirect URLs).
 
 ## Qué falta para producción
 
-1. Aplicar la migración en Supabase `webnxjozppmkeuylsvdj`, `DATA_MODE=supabase`, y desactivar la confirmación de correo (o dejar el callback `/auth/callback`).
+1. Aplicar `0001_init.sql` y `0002_whatsapp_notify.sql` en Supabase `webnxjozppmkeuylsvdj`, `DATA_MODE=supabase`, y desactivar la confirmación de correo (o dejar el callback `/auth/callback`).
 2. API key de pey con cuenta CoDi, `PEY_MODE=live`, secreto del webhook y la URL pública. Quitar `DEMO_CHARGE_CENTS` cuando ya no sea demo.
 3. Cada quien registra su CLABE y espera a que Banxico la pase a `ACTIVE`.
-4. App de Meta en modo live: token, phone number id, secreto y webhook. `WHATSAPP_MODE=live`.
+4. WhatsApp en vivo, con el checklist de arriba: system user, WABA id, webhook `https://caele-gamma.vercel.app/api/whatsapp` suscrito a `messages`, y las plantillas aprobadas. `WHATSAPP_MODE=live`.
 5. `AI_GATEWAY_API_KEY` si quieren lectura de tickets y frases libres.
 6. Conectar el repo a Vercel. `APP_URL` puede omitirse si existe `VERCEL_PROJECT_PRODUCTION_URL`.
 

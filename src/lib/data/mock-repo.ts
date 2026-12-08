@@ -264,6 +264,20 @@ export class MockRepo implements Repo {
     });
   }
 
+  setApprovalNotice(
+    settlementId: string,
+    memberId: string,
+    status: Approval["notifyStatus"],
+    error: string | null,
+  ) {
+    return this.run((db) => {
+      const approval = db.approvals.find((a) => a.settlementId === settlementId && a.memberId === memberId);
+      if (!approval || !status) return;
+      approval.notifyStatus = status;
+      approval.notifyError = error;
+    });
+  }
+
   transfers(settlementId: string) {
     return this.run((db) => db.transfers.filter((t) => t.settlementId === settlementId));
   }
@@ -294,6 +308,13 @@ export class MockRepo implements Repo {
       const index = db.transfers.findIndex((t) => t.id === transfer.id);
       if (index < 0) throw new Error("No encontramos el cobro.");
       db.transfers[index] = transfer;
+    });
+  }
+
+  setTransferNotice(transferId: string, error: string | null) {
+    return this.run((db) => {
+      const transfer = db.transfers.find((t) => t.id === transferId);
+      if (transfer) transfer.notifyError = error;
     });
   }
 
@@ -338,6 +359,21 @@ export class MockRepo implements Repo {
 
   hasMessage(waMessageId: string) {
     return this.run((db) => db.messages.some((m) => m.waMessageId === waMessageId));
+  }
+
+  lastInboundAt(phone10: string) {
+    return this.run((db) => {
+      let best: string | null = null;
+      let bestMs = Number.NEGATIVE_INFINITY;
+      for (const message of db.messages) {
+        if (message.phone10 !== phone10 || message.direction !== "in") continue;
+        const ms = Date.parse(message.createdAt);
+        if (Number.isNaN(ms) || ms < bestMs) continue;
+        bestMs = ms;
+        best = message.createdAt;
+      }
+      return best;
+    });
   }
 
   draft(phone10: string) {

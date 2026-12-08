@@ -1,11 +1,12 @@
 import QRCode from "qrcode";
-import { chargeAmountCents, demoChargeCents, peyMode, requirePeyWebhookSecret } from "@/lib/env";
+import { appUrl, chargeAmountCents, demoChargeCents, peyMode, requirePeyWebhookSecret } from "@/lib/env";
 import { formatMXN } from "@/lib/domain/money";
 import { CHARGE_TTL_SECONDS, createPush, createQr, getTransaction } from "@/lib/pey/client";
 import { signedPaymentRequest } from "@/lib/pey/sign";
 import { handlePeyEvent, verifyPeyWebhook, type PeyEvent, type WebhookRepo } from "@/lib/pey/webhook";
 import type { Group, Member, Profile, Settlement, Transfer } from "@/lib/data/types";
-import { notify } from "@/lib/whatsapp/send";
+import { notifyProactive, type NotifyResult } from "@/lib/whatsapp/send";
+import { approvalNotice, chargeNotice, paymentNotice, reminderNotice, settledNotice } from "@/lib/whatsapp/templates";
 import { AppError, db, groupBooks, memberName, namedPlan, requireMember } from "./common";
 
 function numRef(): string {
@@ -74,6 +75,8 @@ export async function proposeSettlement(profile: Profile, groupId: string) {
       status: auto ? ("approved" as const) : ("pending" as const),
       channel: member.id === me.id ? ("web" as const) : !involved.has(member.id) ? ("auto" as const) : null,
       decidedAt: auto ? now.toISOString() : null,
+      notifyStatus: null,
+      notifyError: null,
     };
   });
   const transfers: Transfer[] = namedPlan(books.members, books.plan).map((transfer) => ({
@@ -95,6 +98,7 @@ export async function proposeSettlement(profile: Profile, groupId: string) {
     paidAt: null,
     trackingKey: null,
     failure: null,
+    notifyError: null,
   }));
   await db().insertSettlement(settlement, approvals, transfers, {
     id: crypto.randomUUID(),
@@ -108,17 +112,16 @@ export async function proposeSettlement(profile: Profile, groupId: string) {
     if (approval.status !== "pending") continue;
     const member = books.members.find((item) => item.id === approval.memberId);
     if (!member) continue;
-    const mine = transfers.filter((transfer) => transfer.debtorMemberId === member.id || transfer.creditorMemberId === member.id);
-    const lines = mine.map((transfer) => {
-      if (transfer.debtorMemberId === member.id) {
-        return `Le debes ${formatMXN(transfer.amountCents)} a ${memberName(books.members, transfer.creditorMemberId)}.`;
-      }
-      return `${memberName(books.members, transfer.debtorMemberId)} te debe ${formatMXN(transfer.amountCents)}.`;
-    });
-    await notify(
+    const result = await notifyProactive(
       member.phone10,
-      [`${me.displayName} quiere saldar ${books.group.name}.`, ...lines, "Si estás de acuerdo, responde: apruebo."].join("\n"),
+      approvalNotice({
+        proposerName: me.displayName,
+        groupName: books.group.name,
+        balanceLine: approvalBalanceLine(member.id, transfers, books.members),
+        approveUrl: `${appUrl()}/app/g/${groupId}/resolucion/${settlement.id}`,
+      }),
     );
+    await recordApprovalNotice(settlement.id, member.id, result);
   }
   if (approvals.every((approval) => approval.status === "approved")) await issueCharges(settlement.id);
   return settlement.id;
@@ -257,12 +260,16 @@ export async function markTransferPaid(
   const debtor = members.find((member) => member.id === transfer.debtorMemberId);
   const creditor = members.find((member) => member.id === transfer.creditorMemberId);
   if (creditor && debtor && group) {
-    await notify(
+    const result = await notifyProactive(
       creditor.phone10,
-      `${debtor.displayName} ya liquidó ${formatMXN(transfer.amountCents)} de ${group.name} por CoDi.${
-        transfer.trackingKey ? ` Clave de rastreo ${transfer.trackingKey}.` : ""
-      }`,
+      paymentNotice({
+        debtorName: debtor.displayName,
+        amount: formatMXN(transfer.amountCents),
+        groupName: group.name,
+        reference: transfer.trackingKey ? `Clave de rastreo ${transfer.trackingKey}.` : "Sin clave de rastreo.",
+      }),
     );
+    if (!result.ok) await recordTransferNotice(transfer.id, result);
   }
   if (settlement) {
     await db().insertActivity({
@@ -356,10 +363,15 @@ async function sendCharge(transfer: Transfer, group: Group, members: Member[]) {
     transfer.status = "blocked_account";
     transfer.failure = "Falta una CLABE activa de quien recibe.";
     await db().updateTransfer(transfer);
-    await notify(
+    const result = await notifyProactive(
       creditor.phone10,
-      `En ${group.name}, ${debtor.displayName} te debe ${formatMXN(transfer.amountCents)}, pero el cobro CoDi no puede salir hasta que registres tu CLABE en Cáele. El dinero cae directo en esa cuenta, no en la de la app.`,
+      reminderNotice({
+        groupName: group.name,
+        detail: `${debtor.displayName} te debe ${formatMXN(transfer.amountCents)}, pero el cobro CoDi no sale hasta que registres tu CLABE. El dinero cae directo en esa cuenta, no en la de la app.`,
+        link: `${appUrl()}/app/cuenta`,
+      }),
     );
+    await recordTransferNotice(transfer.id, result);
     return;
   }
   const metadata = { transferId: transfer.id, settlementId: transfer.settlementId };
@@ -400,18 +412,24 @@ async function sendCharge(transfer: Transfer, group: Group, members: Member[]) {
     console.error("[pey] qr", error);
   }
   const demo = demoChargeCents();
-  const lines = [
-    `Cáele · ${group.name}`,
-    `Le debes ${formatMXN(transfer.amountCents)} a ${creditor.displayName}.`,
-    "Te mandamos un cobro CoDi a la app de tu banco. El dinero entra a su cuenta, no a la de Cáele.",
-  ];
-  if (demo !== null && demo !== transfer.amountCents) {
-    lines.push(
-      `En esta demo el cobro es de ${formatMXN(demo)}. La deuda del grupo sigue siendo ${formatMXN(transfer.amountCents)}.`,
-    );
-  }
-  lines.push("Si no te llega la notificación, abre la resolución en la app y escanea el QR.");
-  await notify(debtor.phone10, lines.join("\n"));
+  const note =
+    demo !== null && demo !== transfer.amountCents
+      ? `En esta demo el cobro CoDi es de ${formatMXN(demo)}. La deuda del grupo sigue siendo ${formatMXN(transfer.amountCents)}.`
+      : "El cobro CoDi es por ese monto.";
+  const qrLink = transfer.qrToken
+    ? `${appUrl()}/api/cobros/${transfer.id}/qr?t=${transfer.qrToken}`
+    : `${appUrl()}/app/g/${group.id}/resolucion/${transfer.settlementId}`;
+  const result = await notifyProactive(
+    debtor.phone10,
+    chargeNotice({
+      groupName: group.name,
+      amount: formatMXN(transfer.amountCents),
+      creditorName: creditor.displayName,
+      note,
+      qrUrl: qrLink,
+    }),
+  );
+  await recordTransferNotice(transfer.id, result);
 }
 
 async function maybeFinish(settlementId: string) {
@@ -433,8 +451,42 @@ async function maybeFinish(settlementId: string) {
       createdAt: settlement.settledAt,
     });
     for (const member of members) {
-      await notify(member.phone10, `${group?.name ?? "El grupo"} ya quedó en ceros. Cuentas claras.`);
+      await notifyProactive(
+        member.phone10,
+        settledNotice({
+          groupName: group?.name ?? "El grupo",
+          detail: "Todos los cobros CoDi quedaron pagados.",
+        }),
+      );
     }
+  }
+}
+
+function approvalBalanceLine(memberId: string, transfers: Transfer[], members: Member[]): string {
+  const parts = transfers
+    .filter((transfer) => transfer.debtorMemberId === memberId || transfer.creditorMemberId === memberId)
+    .map((transfer) => {
+      if (transfer.debtorMemberId === memberId) {
+        return `Le debes ${formatMXN(transfer.amountCents)} a ${memberName(members, transfer.creditorMemberId)}.`;
+      }
+      return `${memberName(members, transfer.debtorMemberId)} te debe ${formatMXN(transfer.amountCents)}.`;
+    });
+  return parts.length > 0 ? parts.join(" ") : "En esta resolución no tienes un cobro directo.";
+}
+
+async function recordApprovalNotice(settlementId: string, memberId: string, result: NotifyResult) {
+  try {
+    await db().setApprovalNotice(settlementId, memberId, result.ok ? result.channel : "failed", result.error);
+  } catch (error) {
+    console.error("[whatsapp] no se guardó el aviso de la aprobación", memberId, error);
+  }
+}
+
+async function recordTransferNotice(transferId: string, result: NotifyResult) {
+  try {
+    await db().setTransferNotice(transferId, result.ok ? null : result.error);
+  } catch (error) {
+    console.error("[whatsapp] no se guardó el aviso del cobro", transferId, error);
   }
 }
 

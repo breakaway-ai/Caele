@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { IDS } from "@/lib/data/seed";
 import { MockRepo } from "@/lib/data/mock-repo";
 import { setRepo } from "@/lib/data";
+import { handleChat } from "./chat";
 import { approveByPhone, proposeSettlement, settlementView, simulatePayment } from "./settlements";
 
 const SECRET = "whsec_dGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtMDAwMQ==";
@@ -54,5 +55,17 @@ describe("resolución CoDi en mock", () => {
     expect(done.transfers.every((transfer) => transfer.status === "paid")).toBe(true);
     const sofi = await repo.messages("5500000004", 20);
     expect(sofi.some((message) => message.body.includes("apruebo") || message.direction === "out")).toBe(true);
+    expect(open.approvals.find((approval) => approval.phone10 === "5500000004")?.notifyStatus).toBe("mock");
+    expect(open.approvals.find((approval) => approval.phone10 === "5500000004")?.notifyError).toBeNull();
+  });
+
+  it("acepta Apruebo, el texto del botón de la plantilla", async () => {
+    const repo = new MockRepo(path.join(dir, "caele.json"));
+    setRepo(repo);
+    const vale = await repo.profile(IDS.vale);
+    if (!vale) throw new Error("falta la semilla");
+    await proposeSettlement(vale, IDS.oaxaca);
+    const reply = await handleChat({ phone10: "5500000004", text: "Apruebo" });
+    expect(reply).toContain("aprobaste");
   });
 });

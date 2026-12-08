@@ -80,12 +80,17 @@ export type Settlement = {
   settledAt: string | null;
 };
 
+export type WhatsAppNoticeStatus = "mock" | "text" | "template" | "failed";
+
 export type Approval = {
   settlementId: string;
   memberId: string;
   status: "pending" | "approved" | "rejected";
   channel: "web" | "whatsapp" | "auto" | null;
   decidedAt: string | null;
+  /** How the settlement request reached this person. Null if we never tried. */
+  notifyStatus: WhatsAppNoticeStatus | null;
+  notifyError: string | null;
 };
 
 export type TransferStatus = "pending" | "sent" | "paid" | "expired" | "failed" | "blocked_account";
@@ -109,6 +114,8 @@ export type Transfer = {
   paidAt: string | null;
   trackingKey: string | null;
   failure: string | null;
+  /** Last WhatsApp failure for this charge. Null when the notice went out. */
+  notifyError: string | null;
 };
 
 export type PeyEvent = {
@@ -191,12 +198,19 @@ export type Repo = {
   updateSettlement(settlement: Settlement): Promise<void>;
   approvals(settlementId: string): Promise<Approval[]>;
   setApproval(approval: Approval): Promise<void>;
+  setApprovalNotice(
+    settlementId: string,
+    memberId: string,
+    status: WhatsAppNoticeStatus,
+    error: string | null,
+  ): Promise<void>;
   transfers(settlementId: string): Promise<Transfer[]>;
   transfersForGroups(groupIds: string[]): Promise<Transfer[]>;
   transfer(id: string): Promise<Transfer | null>;
   transferByTransaction(transactionId: string): Promise<Transfer | null>;
   transferByQr(qrId: string): Promise<Transfer | null>;
   updateTransfer(transfer: Transfer): Promise<void>;
+  setTransferNotice(transferId: string, error: string | null): Promise<void>;
 
   recordEvent(event: PeyEvent): Promise<boolean>;
   forgetEvent(webhookId: string): Promise<void>;
@@ -205,6 +219,8 @@ export type Repo = {
   messages(phone10: string, limit: number): Promise<BotMessage[]>;
   insertMessage(message: BotMessage): Promise<void>;
   hasMessage(waMessageId: string): Promise<boolean>;
+  /** When this phone last wrote to the bot. Drives the 24h WhatsApp window. */
+  lastInboundAt(phone10: string): Promise<string | null>;
   draft(phone10: string): Promise<BotDraft | null>;
   saveDraft(draft: BotDraft): Promise<void>;
   clearDraft(phone10: string): Promise<void>;

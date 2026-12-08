@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "whatsapp:templates": "node scripts/create-whatsapp-templates.mjs"
   },
   "engines": {
     "node": ">=22"

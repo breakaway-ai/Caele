@@ -37,7 +37,14 @@ export function parseInbound(payload: unknown): InboundMessage[] {
         const phone10 = toPhone10(waId, "whatsapp");
         if (!phone10) continue;
         if (message.type === "text" || message.type === "button") {
-          const text = message.type === "text" ? str(obj(message.text).body) : str(obj(message.button).text);
+          const button = obj(message.button);
+          const text = message.type === "text" ? str(obj(message.text).body) : str(button.text) ?? str(button.payload);
+          out.push({ waId, phone10, profileName: names.get(waId) ?? null, waMessageId, kind: "text", text, imageId: null });
+        } else if (message.type === "interactive") {
+          const interactive = obj(message.interactive);
+          const buttonReply = obj(interactive.button_reply);
+          const listReply = obj(interactive.list_reply);
+          const text = str(buttonReply.title) ?? str(buttonReply.id) ?? str(listReply.title) ?? str(listReply.id);
           out.push({ waId, phone10, profileName: names.get(waId) ?? null, waMessageId, kind: "text", text, imageId: null });
         } else if (message.type === "image") {
           out.push({

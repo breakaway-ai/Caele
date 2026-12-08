@@ -32,11 +32,11 @@ Si propones saldar el *Depa* antes de que Vale tenga CLABE activa, su cobro qued
 
 ## Con pey y Meta de verdad
 
-1. Aplica `supabase/migrations/0001_init.sql`.
+1. Aplica `supabase/migrations/0001_init.sql` y `supabase/migrations/0002_whatsapp_notify.sql`.
 2. Llena las variables de Supabase y pon `DATA_MODE=supabase`. En Auth, desactiva *Confirm email*.
 3. Crea la API key en el portal de pey, pon `PEY_MODE=live`, el secreto, y el webhook en `https://tu-dominio/api/pey`.
 4. Deja `DEMO_CHARGE_CENTS=1` para no quemar dinero. La CLABE de prueba que pey documenta (`012180015826225713`) se activa el mismo día y **no devuelve los pagos**.
-5. Para WhatsApp: `WHATSAPP_MODE=live`, token, phone number id, secreto de la app y verify token. El webhook de Meta es `https://tu-dominio/api/whatsapp`.
+5. Para WhatsApp sigue el checklist del README: `WHATSAPP_MODE=live`, token permanente de System User, phone number id, WABA id, secreto y verify token. El webhook es `https://caele-gamma.vercel.app/api/whatsapp`, suscrito a `messages`. Crea las plantillas con `node scripts/create-whatsapp-templates.mjs` y espera a que Meta las apruebe. Los textos están en `docs/whatsapp-plantillas.md`.
 6. `POST /api/dev/pey/confirm` con `{ "transferId": "..." }` solo existe en mock. En live el pago lo marca el webhook o `GET /transaction/{id}` al abrir la resolución.
 
 ## Qué mirar si algo no cuadra

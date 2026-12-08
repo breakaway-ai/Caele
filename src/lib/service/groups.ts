@@ -1,8 +1,11 @@
+import { appUrl } from "@/lib/env";
 import { categoryLabel } from "@/lib/domain/categories";
 import { formatMXN } from "@/lib/domain/money";
 import { simplifyAcross } from "@/lib/domain/debts";
 import { computeShares, SplitError, type SplitMode, type SplitPart } from "@/lib/domain/split";
 import type { Expense, Group, Member, Profile, Share } from "@/lib/data/types";
+import { notifyProactive } from "@/lib/whatsapp/send";
+import { invitationNotice } from "@/lib/whatsapp/templates";
 import { AppError, db, groupBooks, memberName, namedPlan, requireMember } from "./common";
 
 export type ExpenseInput = {
@@ -147,6 +150,16 @@ export async function addMember(profile: Profile, groupId: string, displayName: 
     summary: `${name} se unió a ${group?.name ?? "el grupo"}`,
     createdAt: now,
   });
+  if (phone10 !== profile.phone10 && group) {
+    await notifyProactive(
+      phone10,
+      invitationNotice({
+        inviterName: profile.displayName,
+        groupName: group.name,
+        link: `${appUrl()}/app/g/${groupId}`,
+      }),
+    );
+  }
 }
 
 export async function saveExpense(profile: Profile, input: ExpenseInput) {

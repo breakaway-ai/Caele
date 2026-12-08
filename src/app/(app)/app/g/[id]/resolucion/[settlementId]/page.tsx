@@ -9,6 +9,19 @@ import { AppError } from "@/lib/service/common";
 import { settlementView } from "@/lib/service/settlements";
 import { approveAction, cancelSettlementAction, rejectAction, resendAction, simulateAction } from "@/server/actions";
 
+function NoticeStatus({ status, error }: { status: string | null; error: string | null }) {
+  if (status === "failed") {
+    return <span className="block text-xs break-words text-bugambilia-deep">No se pudo avisar por WhatsApp. {error}</span>;
+  }
+  if (status === "template") {
+    return <span className="block text-xs text-tinta-suave">Plantilla de WhatsApp enviada</span>;
+  }
+  if (status === "text" || status === "mock") {
+    return <span className="block text-xs text-tinta-suave">Avisado por WhatsApp</span>;
+  }
+  return null;
+}
+
 const STATUS: Record<string, string> = {
   proposed: "Esperando que todas las personas aprueben",
   collecting: "Cobrando con CoDi",
@@ -60,12 +73,13 @@ export default async function ResolucionPage({
         <h2 className="font-extrabold">Aprobaciones</h2>
         <ul className="grid gap-2">
           {view.approvals.map((approval) => (
-            <li key={approval.memberId} className="card flex items-center justify-between p-3 text-sm">
-              <span>
+            <li key={approval.memberId} className="card flex items-center justify-between gap-3 p-3 text-sm">
+              <span className="min-w-0">
                 <span className="font-bold">{approval.name}</span>
                 {!approval.hasAccount ? <span className="block text-xs text-tinta-suave">Aprueba por WhatsApp</span> : null}
+                <NoticeStatus status={approval.notifyStatus} error={approval.notifyError} />
               </span>
-              <span className="font-extrabold">
+              <span className="shrink-0 font-extrabold">
                 {approval.status === "approved" ? "Sí" : approval.status === "rejected" ? "No" : "Pendiente"}
               </span>
             </li>
@@ -118,6 +132,9 @@ export default async function ResolucionPage({
                           : "Esperando aprobaciones"}
               </p>
               {transfer.failure ? <p className="text-sm text-tinta-suave">{transfer.failure}</p> : null}
+              {transfer.notifyError ? (
+                <p className="text-sm break-words text-bugambilia-deep">WhatsApp: {transfer.notifyError}</p>
+              ) : null}
               {transfer.trackingKey ? <p className="text-xs text-tinta-suave">Rastreo {transfer.trackingKey}</p> : null}
               {view.mockPey && transfer.status === "sent" ? (
                 <div className="grid gap-2">
