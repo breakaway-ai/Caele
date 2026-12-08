@@ -135,6 +135,12 @@ export type BotDraft = {
   amountCents: number | null;
   description: string | null;
   participants: string[];
+  /** Missing on drafts saved before splits were stored. Those are equal splits. */
+  splitMode?: SplitMode;
+  /** Fixed centavos keyed by the folded name. Other participants share the remainder. */
+  exactCents?: Record<string, number>;
+  percents?: Record<string, number>;
+  shareWeights?: Record<string, number>;
   category: string;
   spentOn: string;
   updatedAt: string;
