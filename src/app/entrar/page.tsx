@@ -1,77 +1,44 @@
 import Link from "next/link";
-import { dataMode } from "@/lib/env";
-import { formatPhone } from "@/lib/domain/phone";
+import { AuthForm } from "@/components/auth-form";
+import { demoLoginAction } from "@/server/actions";
+import { Button } from "@/components/ui/button";
 import { DEMO_PASSWORD, DEMO_USERS } from "@/lib/data/seed";
-import { demoLoginAction, loginAction, signupAction } from "@/server/actions";
-import { ErrorNote } from "@/components/ui";
-import { Submit } from "@/components/submit";
 
-export default async function EntrarPage({ searchParams }: { searchParams: Promise<{ error?: string; modo?: string }> }) {
-  const params = await searchParams;
-  const mock = dataMode() === "mock";
-  const signup = params.modo === "crear";
-
+export default async function EntrarPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; invite?: string; next?: string }>;
+}) {
+  const query = await searchParams;
   return (
-    <div className="mx-auto grid min-h-dvh w-full max-w-lg content-start gap-5 px-4 py-6">
-      <Link href="/" className="display text-3xl text-noche no-underline">
+    <main id="contenido" className="mesh mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-12">
+      <Link href="/" className="mb-8 text-lg font-semibold tracking-tight">
         Cáele
       </Link>
-      <div>
-        <h1 className="display text-4xl">{signup ? "Crea tu cuenta" : "Qué bueno que llegaste"}</h1>
-        <p className="mt-2 text-tinta-suave">Tu celular de 10 dígitos es tu nombre en el grupo. Así te escribimos por WhatsApp y te llega el CoDi.</p>
-      </div>
-      <ErrorNote error={params.error} />
-
-      <form action={signup ? signupAction : loginAction} className="grid gap-3">
-        {signup ? (
-          <label className="label">
-            Nombre
-            <input className="field" name="name" required autoComplete="name" placeholder="Vale Mendoza" />
-          </label>
-        ) : null}
-        <label className="label">
-          Celular
-          <input className="field" name="phone" required inputMode="tel" autoComplete="tel" placeholder="55 0000 0001" />
-        </label>
-        <label className="label">
-          Contraseña
-          <input className="field" name="password" type="password" required minLength={8} autoComplete={signup ? "new-password" : "current-password"} />
-        </label>
-        <Submit className="btn btn-primary btn-block">{signup ? "Crear cuenta" : "Entrar"}</Submit>
-      </form>
-
-      <p className="text-sm">
-        {signup ? (
-          <Link className="font-bold" href="/entrar">
-            Ya tengo cuenta
-          </Link>
-        ) : (
-          <Link className="font-bold" href="/entrar?modo=crear">
-            Crear cuenta
-          </Link>
-        )}
-      </p>
-
-      {mock ? (
-        <section className="card grid gap-3 p-4">
-          <div>
-            <h2 className="font-extrabold">Demo sin contraseña</h2>
-            <p className="text-sm text-tinta-suave">
-              Solo en modo mock. Contraseña de las tres: <span className="font-bold">{DEMO_PASSWORD}</span>. Sofi no tiene cuenta: aprueba por el chat.
-            </p>
-          </div>
+      <h1 className="display text-4xl">Entra</h1>
+      <p className="mt-2 mb-6 text-muted-foreground">Con el correo y la contraseña de tu cuenta.</p>
+      {query.error ? (
+        <p className="mb-4 rounded-xl bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive" role="alert">
+          {query.error}
+        </p>
+      ) : null}
+      <AuthForm mode="login" invite={query.invite} next={query.next} />
+      <div className="mt-8 rounded-2xl border bg-card p-4">
+        <p className="text-sm font-medium">Cuentas de la demo</p>
+        <p className="mt-1 mb-3 text-sm text-muted-foreground">Contraseña {DEMO_PASSWORD}. Sirven en local sin configurar nada.</p>
+        <div className="flex flex-col gap-2">
           {DEMO_USERS.map((user) => (
             <form key={user.id} action={demoLoginAction}>
-              <input type="hidden" name="id" value={user.id} />
-              <Submit className="btn btn-noche btn-block">
-                Entrar como {user.name} · {formatPhone(user.phone10)}
-              </Submit>
+              <input type="hidden" name="email" value={user.email} />
+              <input type="hidden" name="password" value={DEMO_PASSWORD} />
+              {query.invite ? <input type="hidden" name="invite" value={query.invite} /> : null}
+              <Button type="submit" variant="outline" className="h-11 w-full">
+                Entrar como {user.name.split(" ")[0]}
+              </Button>
             </form>
           ))}
-        </section>
-      ) : (
-        <p className="notice">En Supabase el correo interno es tu celular @users.caele.app. Desactiva “Confirm email” para entrar al momento.</p>
-      )}
-    </div>
+        </div>
+      </div>
+    </main>
   );
 }

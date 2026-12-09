@@ -1,76 +1,110 @@
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/current";
-import { homeFor } from "@/lib/service/groups";
-import { formatMXN } from "@/lib/domain/money";
-import { netLabel } from "@/components/ui";
+import { homeFor } from "@/lib/service/home";
+import { BalanceFigure, Money } from "@/components/money";
+import { Button } from "@/components/ui/button";
+import { formatWhen } from "@/lib/domain/time";
 
-export default async function InicioPage() {
+export default async function DashboardPage() {
   const profile = await requireProfile();
   const home = await homeFor(profile);
   return (
-    <div className="grid gap-4">
-      <h1 className="display text-4xl">Hola, {profile.displayName.split(" ")[0]}.</h1>
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Tus cuentas</h1>
+        <p className="text-sm text-muted-foreground">Lo que te deben y lo que debes, en todos tus grupos.</p>
+      </div>
       <div className="grid grid-cols-2 gap-3">
-        <article className="card p-3">
-          <p className="text-xs font-extrabold tracking-wide text-tinta-suave uppercase">Debes</p>
-          <p className="figure mt-1 text-2xl text-bugambilia-deep">{formatMXN(home.youOweCents)}</p>
-        </article>
-        <article className="card p-3">
-          <p className="text-xs font-extrabold tracking-wide text-tinta-suave uppercase">Te deben</p>
-          <p className="figure mt-1 text-2xl text-jade">{formatMXN(home.owedToYouCents)}</p>
-        </article>
+        <div className="rounded-2xl border bg-card p-4">
+          <BalanceFigure cents={home.owedToYou} label="Te deben" />
+        </div>
+        <div className="rounded-2xl border bg-card p-4">
+          <BalanceFigure cents={-home.youOwe} label="Debes" />
+        </div>
       </div>
 
-      <section className="cuenta">
-        <div className="p-4">
-          <h2 className="font-extrabold">Para quedar tablas</h2>
-          <p className="mt-1 text-xs text-tinta-suave">Junta a la misma persona en todos tus grupos y deja el menor número de transferencias. CoDi se cobra grupo por grupo.</p>
-          {home.plan.length === 0 ? (
-            <p className="mt-2 text-sm text-tinta-suave">Nadie le debe a nadie. Qué elegancia.</p>
-          ) : (
-            <ul className="mt-3 grid gap-2">
-              {home.plan.map((row) => {
-                const yours = row.fromPhone === profile.phone10 || row.toPhone === profile.phone10;
-                return (
-                  <li key={`${row.fromPhone}-${row.toPhone}`} className="flex justify-between text-sm">
-                    <span>
-                      {yours ? "" : "Entre los demás: "}
-                      {row.fromName.split(" ")[0]} → {row.toName.split(" ")[0]}
-                    </span>
-                    <span className="font-extrabold">{formatMXN(row.amountCents)}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold">Grupos</h2>
+          <Button variant="outline" size="sm" render={<Link href="/app/grupos/nuevo" />}>
+            Nuevo
+          </Button>
         </div>
+        {home.cards.length === 0 ? (
+          <Empty title="Todavía no hay grupos" body="Crea uno e invita con un enlace. Los gastos viven ahí." href="/app/grupos/nuevo" cta="Crear grupo" />
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {home.cards.map((card) => (
+              <li key={card.group.id}>
+                <Link href={`/app/g/${card.group.id}`} className="lift flex items-center justify-between rounded-2xl border bg-card px-4 py-4">
+                  <span>
+                    <span className="block font-medium">{card.group.name}</span>
+                    <span className="text-sm text-muted-foreground">{card.people.length} personas</span>
+                  </span>
+                  <BalanceFigure cents={card.yourCents} size="sm" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
-      <section className="grid gap-2">
+      <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-extrabold">Tus grupos</h2>
-          <Link className="text-sm font-bold text-bugambilia-deep" href="/app/grupos/nuevo">
-            Nuevo
-          </Link>
+          <h2 className="font-semibold">Amigos</h2>
+          <Button variant="ghost" size="sm" render={<Link href="/app/amigos" />}>
+            Ver todos
+          </Button>
         </div>
-        {home.groups.map((group) => {
-          const label = netLabel(group.yourCents);
-          return (
-            <Link key={group.id} href={`/app/g/${group.id}`} className="card flex items-center justify-between p-3 no-underline">
-              <span>
-                <span className="text-xl" aria-hidden>
-                  {group.emoji}
-                </span>{" "}
-                <span className="font-extrabold text-tinta">{group.name}</span>
-                <span className="mt-0.5 block text-xs text-tinta-suave">{group.memberCount} personas</span>
-              </span>
-              <span className={label.kind === "owe" ? "font-extrabold text-bugambilia-deep" : label.kind === "owed" ? "font-extrabold text-jade" : "text-tinta-suave"}>
-                {label.kind === "plain" ? "A mano" : `${label.text} ${formatMXN(Math.abs(group.yourCents))}`}
-              </span>
-            </Link>
-          );
-        })}
+        {home.friends.length === 0 ? (
+          <Empty title="Agrega a alguien" body="Con nombre y correo o celular, aunque todavía no tenga cuenta." href="/app/amigos" cta="Agregar" />
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {home.friends.slice(0, 5).map((friend) => (
+              <li key={friend.person.id}>
+                <Link href={`/app/amigos/${friend.person.id}`} className="flex items-center justify-between rounded-2xl border bg-card px-4 py-3">
+                  <span className="font-medium">{friend.person.displayName}</span>
+                  <span className={friend.cents < 0 ? "text-rose-700 dark:text-rose-300" : "text-primary"}>
+                    <Money cents={Math.abs(friend.cents)} />
+                    <span className="ml-2 text-xs text-muted-foreground">{friend.cents > 0 ? "te debe" : friend.cents < 0 ? "le debes" : "a mano"}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-semibold">Actividad</h2>
+        <ActivityList items={home.activity.slice(0, 6)} />
       </section>
     </div>
+  );
+}
+
+export function Empty({ title, body, href, cta }: { title: string; body: string; href: string; cta: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed bg-card px-5 py-8 text-center">
+      <p className="font-medium">{title}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{body}</p>
+      <Button className="mt-4 h-11" render={<Link href={href} />}>
+        {cta}
+      </Button>
+    </div>
+  );
+}
+
+export function ActivityList({ items }: { items: { id: string; summary: string; createdAt: string }[] }) {
+  if (items.length === 0) return <p className="text-sm text-muted-foreground">Cuando haya gastos o pagos, aparecen aquí.</p>;
+  return (
+    <ul className="flex flex-col gap-2">
+      {items.map((item) => (
+        <li key={item.id} className="rounded-2xl border bg-card px-4 py-3">
+          <p className="text-sm">{item.summary}</p>
+          <p className="text-xs text-muted-foreground">{formatWhen(item.createdAt)}</p>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -1,13 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { dataMode, requireSupabase } from "@/lib/env";
+import { connection } from "next/server";
+import { dataMode, requireSupabaseAuth } from "@/lib/env";
 import { db } from "@/lib/service/common";
 import type { Profile } from "@/lib/data/types";
 import { readSessionToken, SESSION_COOKIE } from "./session";
 
 export async function supabaseServer() {
-  const { url, anonKey } = requireSupabase();
+  await connection();
+  const { url, anonKey } = requireSupabaseAuth();
   const cookieStore = await cookies();
   return createServerClient(url, anonKey, {
     cookies: {
@@ -22,6 +24,7 @@ export async function supabaseServer() {
 }
 
 export async function currentProfile(): Promise<Profile | null> {
+  await connection();
   if (dataMode() === "mock") {
     const cookieStore = await cookies();
     const id = await readSessionToken(cookieStore.get(SESSION_COOKIE)?.value);

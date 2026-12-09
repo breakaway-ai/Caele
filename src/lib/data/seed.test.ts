@@ -4,44 +4,60 @@ import { IDS, buildSeed } from "./seed";
 
 function planFor(groupId: string) {
   const db = buildSeed();
-  const members = db.members.filter((member) => member.groupId === groupId).map((member) => member.id);
-  const expenses = db.expenses.filter((expense) => expense.groupId === groupId);
+  const members = db.members.filter((member) => member.groupId === groupId).map((member) => member.personId);
+  const expenses = db.expenses.filter((expense) => expense.groupId === groupId && !expense.deletedAt);
   const shares = db.shares.filter((share) => expenses.some((expense) => expense.id === share.expenseId));
+  const payers = db.payers.filter((payer) => expenses.some((expense) => expense.id === payer.expenseId));
   return simplifyDebts(
     netBalances(
       members,
-      expenses.map((expense) => ({ ...expense, deleted: false })),
-      shares,
+      expenses.map((expense) => ({
+        id: expense.id,
+        amountCents: expense.amountCents,
+        deleted: false,
+        payers: payers
+          .filter((payer) => payer.expenseId === expense.id)
+          .map((payer) => ({ memberId: payer.personId, amountCents: payer.amountCents })),
+      })),
+      shares.map((share) => ({ expenseId: share.expenseId, memberId: share.personId, amountCents: share.amountCents })),
     ),
   );
 }
 
 describe("seed", () => {
-  it("leaves every group able to settle in a handful of transfers", () => {
-    const db = buildSeed();
+  it("leaves every group able to settle", () => {
     for (const groupId of [IDS.oaxaca, IDS.depa]) {
-      const members = db.members.filter((m) => m.groupId === groupId).map((m) => m.id);
-      const expenses = db.expenses.filter((e) => e.groupId === groupId);
-      const shares = db.shares.filter((s) => expenses.some((e) => e.id === s.expenseId));
+      const plan = planFor(groupId);
+      expect(plan.length).toBeGreaterThan(0);
+      const db = buildSeed();
+      const members = db.members.filter((member) => member.groupId === groupId).map((member) => member.personId);
+      const expenses = db.expenses.filter((expense) => expense.groupId === groupId);
+      const shares = db.shares.filter((share) => expenses.some((expense) => expense.id === share.expenseId));
+      const payers = db.payers.filter((payer) => expenses.some((expense) => expense.id === payer.expenseId));
       const nets = netBalances(
         members,
-        expenses.map((e) => ({ ...e, deleted: false })),
-        shares,
+        expenses.map((expense) => ({
+          id: expense.id,
+          amountCents: expense.amountCents,
+          deleted: false,
+          payers: payers
+            .filter((payer) => payer.expenseId === expense.id)
+            .map((payer) => ({ memberId: payer.personId, amountCents: payer.amountCents })),
+        })),
+        shares.map((share) => ({ expenseId: share.expenseId, memberId: share.personId, amountCents: share.amountCents })),
       );
       expect([...nets.values()].reduce((a, b) => a + b, 0)).toBe(0);
-      const plan = simplifyDebts(nets);
-      expect(plan.length).toBeGreaterThan(0);
-      expect(plan.reduce((acc, t) => acc + t.amountCents, 0)).toBe(
-        [...nets.values()].filter((c) => c > 0).reduce((a, b) => a + b, 0),
+      expect(plan.reduce((acc, transfer) => acc + transfer.amountCents, 0)).toBe(
+        [...nets.values()].filter((cents) => cents > 0).reduce((a, b) => a + b, 0),
       );
     }
   });
 
-  it("matches the Oaxaca story on the landing page", () => {
+  it("keeps the Oaxaca story: Vale, Sofi and Luis le deben a Ana", () => {
     expect(planFor(IDS.oaxaca)).toEqual([
-      { fromId: IDS.valeOax, toId: IDS.anaOax, amountCents: 80_800 },
-      { fromId: IDS.sofiOax, toId: IDS.anaOax, amountCents: 27_600 },
-      { fromId: IDS.luisOax, toId: IDS.anaOax, amountCents: 25_800 },
+      { fromId: IDS.valeP, toId: IDS.anaP, amountCents: 80_800 },
+      { fromId: IDS.sofiP, toId: IDS.anaP, amountCents: 27_600 },
+      { fromId: IDS.luisP, toId: IDS.anaP, amountCents: 25_800 },
     ]);
   });
 });

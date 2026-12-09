@@ -26,6 +26,32 @@ describe("netBalances", () => {
     expect([...nets.values()].reduce((a, b) => a + b, 0)).toBe(0);
   });
 
+  it("credits every payer on a shared bill", () => {
+    const nets = netBalances(
+      ["vale", "ana", "luis"],
+      [
+        {
+          id: "cena",
+          amountCents: 900,
+          deleted: false,
+          payers: [
+            { memberId: "vale", amountCents: 600 },
+            { memberId: "ana", amountCents: 300 },
+          ],
+        },
+      ],
+      [
+        { expenseId: "cena", memberId: "vale", amountCents: 300 },
+        { expenseId: "cena", memberId: "ana", amountCents: 300 },
+        { expenseId: "cena", memberId: "luis", amountCents: 300 },
+      ],
+    );
+    expect(nets.get("vale")).toBe(300);
+    expect(nets.get("ana")).toBe(0);
+    expect(nets.get("luis")).toBe(-300);
+    expect([...nets.values()].reduce((a, b) => a + b, 0)).toBe(0);
+  });
+
   it("ignores deleted expenses and subtracts payments already made", () => {
     const nets = netBalances(
       ["marco", "ana"],

@@ -1,20 +1,20 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { checkPassword } from "@/lib/auth/passwords";
 import { requireSupabase } from "@/lib/env";
 import type {
   Activity,
-  Approval,
-  BotDraft,
-  BotMessage,
   Expense,
+  Friendship,
   Group,
-  Member,
-  PeyEvent,
+  GroupMember,
+  Payer,
+  Payment,
+  Person,
+  PeyEventRow,
   Profile,
   Repo,
-  Settlement,
   Share,
   StoredProfile,
-  Transfer,
 } from "./types";
 
 type Row = Record<string, unknown>;
@@ -45,8 +45,9 @@ async function ok(query: PromiseLike<{ error: { message: string } | null }>) {
 
 const profileFrom = (row: Row): Profile => ({
   id: String(row.id),
+  email: String(row.email),
   displayName: String(row.display_name),
-  phone10: String(row.phone10),
+  phone10: (row.phone10 as string | null) ?? null,
   accountHolderName: (row.account_holder_name as string | null) ?? null,
   clabeLast4: (row.clabe_last4 as string | null) ?? null,
   peyBankAccountId: (row.pey_bank_account_id as string | null) ?? null,
@@ -55,32 +56,41 @@ const profileFrom = (row: Row): Profile => ({
   createdAt: String(row.created_at),
 });
 
-const groupFrom = (row: Row): Group => ({
+const personFrom = (row: Row): Person => ({
   id: String(row.id),
-  name: String(row.name),
-  emoji: String(row.emoji),
-  createdBy: String(row.created_by),
+  profileId: (row.profile_id as string | null) ?? null,
+  displayName: String(row.display_name),
+  email: (row.email as string | null) ?? null,
+  phone10: (row.phone10 as string | null) ?? null,
   createdAt: String(row.created_at),
 });
 
-const memberFrom = (row: Row): Member => ({
+const groupFrom = (row: Row): Group => ({
+  id: String(row.id),
+  name: String(row.name),
+  createdBy: String(row.created_by),
+  simplifyDebts: Boolean(row.simplify_debts),
+  inviteToken: String(row.invite_token),
+  createdAt: String(row.created_at),
+});
+
+const memberFrom = (row: Row): GroupMember => ({
   id: String(row.id),
   groupId: String(row.group_id),
-  profileId: (row.profile_id as string | null) ?? null,
-  displayName: String(row.display_name),
-  phone10: String(row.phone10),
-  role: row.role as Member["role"],
+  personId: String(row.person_id),
+  role: row.role as GroupMember["role"],
   createdAt: String(row.created_at),
 });
 
 const expenseFrom = (row: Row): Expense => ({
   id: String(row.id),
-  groupId: String(row.group_id),
-  payerMemberId: String(row.payer_member_id),
+  groupId: (row.group_id as string | null) ?? null,
   amountCents: Number(row.amount_cents),
   description: String(row.description),
   category: String(row.category),
-  spentOn: String(row.spent_on),
+  spentOn: String(row.spent_on).slice(0, 10),
+  notes: (row.notes as string | null) ?? null,
+  receiptPath: (row.receipt_path as string | null) ?? null,
   splitMode: row.split_mode as Expense["splitMode"],
   createdBy: (row.created_by as string | null) ?? null,
   createdAt: String(row.created_at),
@@ -88,111 +98,151 @@ const expenseFrom = (row: Row): Expense => ({
   deletedAt: (row.deleted_at as string | null) ?? null,
 });
 
+const payerFrom = (row: Row): Payer => ({
+  expenseId: String(row.expense_id),
+  personId: String(row.person_id),
+  amountCents: Number(row.amount_cents),
+});
+
 const shareFrom = (row: Row): Share => ({
   id: String(row.id),
   expenseId: String(row.expense_id),
-  memberId: String(row.member_id),
+  personId: String(row.person_id),
   amountCents: Number(row.amount_cents),
   exactCents: (row.exact_cents as number | null) ?? null,
   percentBps: (row.percent_bps as number | null) ?? null,
   shareUnits: (row.share_units as number | null) ?? null,
 });
 
-const activityFrom = (row: Row): Activity => ({
+const paymentFrom = (row: Row): Payment => ({
   id: String(row.id),
-  groupId: String(row.group_id),
-  actorMemberId: (row.actor_member_id as string | null) ?? null,
-  kind: String(row.kind),
-  summary: String(row.summary),
-  createdAt: String(row.created_at),
-});
-
-const settlementFrom = (row: Row): Settlement => ({
-  id: String(row.id),
-  groupId: String(row.group_id),
-  proposedByMemberId: String(row.proposed_by_member_id),
-  status: row.status as Settlement["status"],
-  createdAt: String(row.created_at),
-  expiresAt: String(row.expires_at),
-  settledAt: (row.settled_at as string | null) ?? null,
-});
-
-const approvalFrom = (row: Row): Approval => ({
-  settlementId: String(row.settlement_id),
-  memberId: String(row.member_id),
-  status: row.status as Approval["status"],
-  channel: (row.channel as Approval["channel"]) ?? null,
-  decidedAt: (row.decided_at as string | null) ?? null,
-});
-
-const transferFrom = (row: Row): Transfer => ({
-  id: String(row.id),
-  settlementId: String(row.settlement_id),
-  debtorMemberId: String(row.debtor_member_id),
-  creditorMemberId: String(row.creditor_member_id),
+  groupId: (row.group_id as string | null) ?? null,
+  debtorPersonId: String(row.debtor_person_id),
+  creditorPersonId: String(row.creditor_person_id),
   amountCents: Number(row.amount_cents),
   chargeCents: Number(row.charge_cents),
-  status: row.status as Transfer["status"],
+  method: row.method as Payment["method"],
+  intent: row.intent as Payment["intent"],
+  status: row.status as Payment["status"],
+  createdBy: (row.created_by as string | null) ?? null,
   peyTransactionId: (row.pey_transaction_id as string | null) ?? null,
   peyCodiId: (row.pey_codi_id as string | null) ?? null,
   peyQrId: (row.pey_qr_id as string | null) ?? null,
   qrImage: (row.qr_image as string | null) ?? null,
-  qrToken: (row.qr_token as string | null) ?? null,
+  qrString: (row.qr_string as string | null) ?? null,
   numRef: String(row.num_ref),
   bankAccountId: (row.bank_account_id as string | null) ?? null,
   expiresAt: (row.expires_at as string | null) ?? null,
   paidAt: (row.paid_at as string | null) ?? null,
   trackingKey: (row.tracking_key as string | null) ?? null,
   failure: (row.failure as string | null) ?? null,
+  createdAt: String(row.created_at),
 });
 
-const draftFrom = (row: Row): BotDraft => {
-  const payload = row.payload as Omit<BotDraft, "phone10">;
-  return { phone10: String(row.phone10), ...payload };
-};
+const activityFrom = (row: Row): Activity => ({
+  id: String(row.id),
+  groupId: (row.group_id as string | null) ?? null,
+  actorPersonId: (row.actor_person_id as string | null) ?? null,
+  kind: String(row.kind),
+  summary: String(row.summary),
+  visiblePersonIds: ((row.visible_person_ids as string[] | null) ?? []).map(String),
+  createdAt: String(row.created_at),
+});
+
+const profileTo = (profile: StoredProfile) => ({
+  id: profile.id,
+  email: profile.email,
+  display_name: profile.displayName,
+  phone10: profile.phone10,
+  account_holder_name: profile.accountHolderName,
+  clabe_last4: profile.clabeLast4,
+  pey_bank_account_id: profile.peyBankAccountId,
+  codi_status: profile.codiStatus,
+  codi_error: profile.codiError,
+  created_at: profile.createdAt,
+});
+
+const expenseTo = (expense: Expense) => ({
+  id: expense.id,
+  group_id: expense.groupId,
+  amount_cents: expense.amountCents,
+  description: expense.description,
+  category: expense.category,
+  spent_on: expense.spentOn,
+  notes: expense.notes,
+  receipt_path: expense.receiptPath,
+  split_mode: expense.splitMode,
+  created_by: expense.createdBy,
+  created_at: expense.createdAt,
+  updated_at: expense.updatedAt,
+  deleted_at: expense.deletedAt,
+});
+
+const paymentTo = (payment: Payment) => ({
+  id: payment.id,
+  group_id: payment.groupId,
+  debtor_person_id: payment.debtorPersonId,
+  creditor_person_id: payment.creditorPersonId,
+  amount_cents: payment.amountCents,
+  charge_cents: payment.chargeCents,
+  method: payment.method,
+  intent: payment.intent,
+  status: payment.status,
+  created_by: payment.createdBy,
+  pey_transaction_id: payment.peyTransactionId,
+  pey_codi_id: payment.peyCodiId,
+  pey_qr_id: payment.peyQrId,
+  qr_image: payment.qrImage,
+  qr_string: payment.qrString,
+  num_ref: payment.numRef,
+  bank_account_id: payment.bankAccountId,
+  expires_at: payment.expiresAt,
+  paid_at: payment.paidAt,
+  tracking_key: payment.trackingKey,
+  failure: payment.failure,
+  created_at: payment.createdAt,
+});
 
 export class SupabaseRepo implements Repo {
-  private db = client();
+  private sb() {
+    return client();
+  }
 
   async profile(id: string) {
-    const row = await maybe<Row>(this.db.from("profiles").select("*").eq("id", id).maybeSingle());
+    const row = await maybe<Row>(this.sb().from("profiles").select("*").eq("id", id).maybeSingle());
+    return row ? profileFrom(row) : null;
+  }
+
+  async profileByEmail(email: string) {
+    const row = await maybe<Row>(this.sb().from("profiles").select("*").ilike("email", email).maybeSingle());
     return row ? profileFrom(row) : null;
   }
 
   async profileByPhone(phone10: string) {
-    const row = await maybe<Row>(this.db.from("profiles").select("*").eq("phone10", phone10).maybeSingle());
+    const row = await maybe<Row>(this.sb().from("profiles").select("*").eq("phone10", phone10).maybeSingle());
     return row ? profileFrom(row) : null;
   }
 
   async profileByBank(peyBankAccountId: string) {
-    const row = await maybe<Row>(
-      this.db.from("profiles").select("*").eq("pey_bank_account_id", peyBankAccountId).maybeSingle(),
-    );
+    const row = await maybe<Row>(this.sb().from("profiles").select("*").eq("pey_bank_account_id", peyBankAccountId).maybeSingle());
     return row ? profileFrom(row) : null;
   }
 
-  async verifyPassword() {
-    // Supabase Auth owns the password. The mock repository is the one that checks a hash.
-    return null;
+  async verifyPassword(email: string, password: string) {
+    const row = await maybe<Row>(this.sb().from("profiles").select("*").ilike("email", email).maybeSingle());
+    if (!row) return null;
+    const hash = (row.password_hash as string | null) ?? null;
+    if (!checkPassword(password, hash)) return null;
+    return profileFrom(row);
   }
 
   async insertProfile(profile: StoredProfile) {
-    await ok(
-      this.db.from("profiles").insert({
-        id: profile.id,
-        display_name: profile.displayName,
-        phone10: profile.phone10,
-        account_holder_name: profile.accountHolderName,
-        clabe_last4: profile.clabeLast4,
-        pey_bank_account_id: profile.peyBankAccountId,
-        codi_status: profile.codiStatus,
-        codi_error: profile.codiError,
-      }),
-    );
+    await ok(this.sb().from("profiles").insert(profileTo(profile)));
   }
 
   async updateProfile(id: string, patch: Partial<Profile>) {
     const column: Record<string, unknown> = {};
+    if (patch.email !== undefined) column.email = patch.email;
     if (patch.displayName !== undefined) column.display_name = patch.displayName;
     if (patch.phone10 !== undefined) column.phone10 = patch.phone10;
     if (patch.accountHolderName !== undefined) column.account_holder_name = patch.accountHolderName;
@@ -200,359 +250,386 @@ export class SupabaseRepo implements Repo {
     if (patch.peyBankAccountId !== undefined) column.pey_bank_account_id = patch.peyBankAccountId;
     if (patch.codiStatus !== undefined) column.codi_status = patch.codiStatus;
     if (patch.codiError !== undefined) column.codi_error = patch.codiError;
-    await ok(this.db.from("profiles").update(column).eq("id", id));
+    await ok(this.sb().from("profiles").update(column).eq("id", id));
   }
 
-  async linkMembers(profileId: string, phone10: string) {
-    await ok(this.db.from("members").update({ profile_id: profileId }).eq("phone10", phone10).is("profile_id", null));
+  async person(id: string) {
+    const row = await maybe<Row>(this.sb().from("people").select("*").eq("id", id).maybeSingle());
+    return row ? personFrom(row) : null;
+  }
+
+  async personByProfile(profileId: string) {
+    const row = await maybe<Row>(this.sb().from("people").select("*").eq("profile_id", profileId).maybeSingle());
+    return row ? personFrom(row) : null;
+  }
+
+  async personByEmail(email: string) {
+    const row = await maybe<Row>(this.sb().from("people").select("*").ilike("email", email).maybeSingle());
+    return row ? personFrom(row) : null;
+  }
+
+  async personByPhone(phone10: string) {
+    const row = await maybe<Row>(this.sb().from("people").select("*").eq("phone10", phone10).maybeSingle());
+    return row ? personFrom(row) : null;
+  }
+
+  async people(ids: string[]) {
+    if (ids.length === 0) return [];
+    return (await rows<Row>(this.sb().from("people").select("*").in("id", ids))).map(personFrom);
+  }
+
+  async insertPerson(person: Person) {
+    await ok(
+      this.sb().from("people").insert({
+        id: person.id,
+        profile_id: person.profileId,
+        display_name: person.displayName,
+        email: person.email,
+        phone10: person.phone10,
+        created_at: person.createdAt,
+      }),
+    );
+  }
+
+  async updatePerson(id: string, patch: Partial<Person>) {
+    const column: Record<string, unknown> = {};
+    if (patch.profileId !== undefined) column.profile_id = patch.profileId;
+    if (patch.displayName !== undefined) column.display_name = patch.displayName;
+    if (patch.email !== undefined) column.email = patch.email;
+    if (patch.phone10 !== undefined) column.phone10 = patch.phone10;
+    await ok(this.sb().from("people").update(column).eq("id", id));
+  }
+
+  async mergePeople(fromId: string, intoId: string) {
+    if (fromId === intoId) return;
+    const sb = this.sb();
+    const fromMembers = (await rows<Row>(sb.from("group_members").select("*").eq("person_id", fromId))).map(memberFrom);
+    const intoMembers = (await rows<Row>(sb.from("group_members").select("group_id").eq("person_id", intoId))).map((row) =>
+      String(row.group_id),
+    );
+    for (const member of fromMembers) {
+      if (intoMembers.includes(member.groupId)) await ok(sb.from("group_members").delete().eq("id", member.id));
+      else await ok(sb.from("group_members").update({ person_id: intoId }).eq("id", member.id));
+    }
+    await ok(sb.from("expense_payers").update({ person_id: intoId }).eq("person_id", fromId));
+    await ok(sb.from("expense_shares").update({ person_id: intoId }).eq("person_id", fromId));
+    await ok(sb.from("payments").update({ debtor_person_id: intoId }).eq("debtor_person_id", fromId));
+    await ok(sb.from("payments").update({ creditor_person_id: intoId }).eq("creditor_person_id", fromId));
+    await ok(sb.from("friendships").update({ person_id: intoId }).eq("person_id", fromId));
+    await ok(sb.from("activity").update({ actor_person_id: intoId }).eq("actor_person_id", fromId));
+    await ok(sb.from("people").delete().eq("id", fromId));
+  }
+
+  async friendships(ownerId: string) {
+    return (await rows<Row>(this.sb().from("friendships").select("*").eq("owner_id", ownerId))).map(
+      (row): Friendship => ({
+        ownerId: String(row.owner_id),
+        personId: String(row.person_id),
+        createdAt: String(row.created_at),
+      }),
+    );
+  }
+
+  async friendOwners(personId: string) {
+    return (await rows<Row>(this.sb().from("friendships").select("*").eq("person_id", personId))).map(
+      (row): Friendship => ({
+        ownerId: String(row.owner_id),
+        personId: String(row.person_id),
+        createdAt: String(row.created_at),
+      }),
+    );
+  }
+
+  async insertFriendship(row: Friendship) {
+    const { error } = await this.sb().from("friendships").insert({
+      owner_id: row.ownerId,
+      person_id: row.personId,
+      created_at: row.createdAt,
+    });
+    if (error && !error.message.toLowerCase().includes("duplicate")) throw new Error(error.message);
   }
 
   async group(id: string) {
-    const row = await maybe<Row>(this.db.from("groups").select("*").eq("id", id).maybeSingle());
+    const row = await maybe<Row>(this.sb().from("groups").select("*").eq("id", id).maybeSingle());
     return row ? groupFrom(row) : null;
   }
 
-  async groupsForProfile(profileId: string) {
-    const memberships = await rows<Row>(this.db.from("members").select("group_id").eq("profile_id", profileId));
-    const ids = memberships.map((m) => String(m.group_id));
-    if (ids.length === 0) return [];
-    return (await rows<Row>(this.db.from("groups").select("*").in("id", ids))).map(groupFrom);
+  async groupByInvite(token: string) {
+    const row = await maybe<Row>(this.sb().from("groups").select("*").eq("invite_token", token).maybeSingle());
+    return row ? groupFrom(row) : null;
   }
 
-  async groupsForPhone(phone10: string) {
-    const memberships = await rows<Row>(this.db.from("members").select("group_id").eq("phone10", phone10));
-    const ids = memberships.map((m) => String(m.group_id));
+  async groupsForPerson(personId: string) {
+    const memberships = await rows<Row>(this.sb().from("group_members").select("group_id").eq("person_id", personId));
+    const ids = memberships.map((row) => String(row.group_id));
     if (ids.length === 0) return [];
-    return (await rows<Row>(this.db.from("groups").select("*").in("id", ids))).map(groupFrom);
+    return (await rows<Row>(this.sb().from("groups").select("*").in("id", ids))).map(groupFrom);
   }
 
-  async insertGroup(group: Group, owner: Member) {
+  async insertGroup(group: Group, owner: GroupMember) {
     await ok(
-      this.db.from("groups").insert({
+      this.sb().from("groups").insert({
         id: group.id,
         name: group.name,
-        emoji: group.emoji,
         created_by: group.createdBy,
+        simplify_debts: group.simplifyDebts,
+        invite_token: group.inviteToken,
+        created_at: group.createdAt,
       }),
     );
-    try {
-      await this.insertMember(owner);
-    } catch (error) {
-      await this.db.from("groups").delete().eq("id", group.id);
-      throw error;
-    }
+    await this.insertMember(owner);
+  }
+
+  async updateGroup(group: Group) {
+    await ok(
+      this.sb()
+        .from("groups")
+        .update({ name: group.name, simplify_debts: group.simplifyDebts, invite_token: group.inviteToken })
+        .eq("id", group.id),
+    );
   }
 
   async members(groupId: string) {
-    return (await rows<Row>(this.db.from("members").select("*").eq("group_id", groupId).order("created_at"))).map(memberFrom);
+    return (await rows<Row>(this.sb().from("group_members").select("*").eq("group_id", groupId))).map(memberFrom);
   }
 
-  async member(id: string) {
-    const row = await maybe<Row>(this.db.from("members").select("*").eq("id", id).maybeSingle());
+  async membershipsForPerson(personId: string) {
+    return (await rows<Row>(this.sb().from("group_members").select("*").eq("person_id", personId))).map(memberFrom);
+  }
+
+  async memberInGroup(groupId: string, personId: string) {
+    const row = await maybe<Row>(
+      this.sb().from("group_members").select("*").eq("group_id", groupId).eq("person_id", personId).maybeSingle(),
+    );
     return row ? memberFrom(row) : null;
   }
 
-  async insertMember(member: Member) {
+  async insertMember(member: GroupMember) {
     await ok(
-      this.db.from("members").insert({
+      this.sb().from("group_members").insert({
         id: member.id,
         group_id: member.groupId,
-        profile_id: member.profileId,
-        display_name: member.displayName,
-        phone10: member.phone10,
+        person_id: member.personId,
         role: member.role,
+        created_at: member.createdAt,
       }),
     );
   }
 
-  async expenses(groupId: string) {
+  async expensesInGroups(groupIds: string[]) {
+    if (groupIds.length === 0) return [];
     return (
-      await rows<Row>(
-        this.db.from("expenses").select("*").eq("group_id", groupId).is("deleted_at", null).order("spent_on", { ascending: false }),
-      )
+      await rows<Row>(this.sb().from("expenses").select("*").in("group_id", groupIds).is("deleted_at", null))
+    ).map(expenseFrom);
+  }
+
+  async expensesLooseFor(personId: string) {
+    const payerRows = await rows<Row>(this.sb().from("expense_payers").select("expense_id").eq("person_id", personId));
+    const shareRows = await rows<Row>(this.sb().from("expense_shares").select("expense_id").eq("person_id", personId));
+    const ids = [...new Set([...payerRows, ...shareRows].map((row) => String(row.expense_id)))];
+    if (ids.length === 0) return [];
+    return (
+      await rows<Row>(this.sb().from("expenses").select("*").in("id", ids).is("group_id", null).is("deleted_at", null))
     ).map(expenseFrom);
   }
 
   async expense(id: string) {
-    const row = await maybe<Row>(this.db.from("expenses").select("*").eq("id", id).maybeSingle());
+    const row = await maybe<Row>(this.sb().from("expenses").select("*").eq("id", id).maybeSingle());
     return row ? expenseFrom(row) : null;
+  }
+
+  async payersFor(expenseIds: string[]) {
+    if (expenseIds.length === 0) return [];
+    return (await rows<Row>(this.sb().from("expense_payers").select("*").in("expense_id", expenseIds))).map(payerFrom);
   }
 
   async sharesFor(expenseIds: string[]) {
     if (expenseIds.length === 0) return [];
-    return (await rows<Row>(this.db.from("expense_shares").select("*").in("expense_id", expenseIds))).map(shareFrom);
+    return (await rows<Row>(this.sb().from("expense_shares").select("*").in("expense_id", expenseIds))).map(shareFrom);
   }
 
-  async insertExpense(expense: Expense, shares: Share[], activity: Activity) {
-    await ok(this.db.from("expenses").insert(expenseRow(expense)));
-    await ok(this.db.from("expense_shares").insert(shares.map(shareRow)));
+  async insertExpense(expense: Expense, payers: Payer[], shares: Share[], activity: Activity) {
+    await ok(this.sb().from("expenses").insert(expenseTo(expense)));
+    if (payers.length) {
+      await ok(
+        this.sb()
+          .from("expense_payers")
+          .insert(payers.map((payer) => ({ expense_id: payer.expenseId, person_id: payer.personId, amount_cents: payer.amountCents }))),
+      );
+    }
+    if (shares.length) {
+      await ok(
+        this.sb()
+          .from("expense_shares")
+          .insert(
+            shares.map((share) => ({
+              id: share.id,
+              expense_id: share.expenseId,
+              person_id: share.personId,
+              amount_cents: share.amountCents,
+              exact_cents: share.exactCents,
+              percent_bps: share.percentBps,
+              share_units: share.shareUnits,
+            })),
+          ),
+      );
+    }
     await this.insertActivity(activity);
   }
 
-  async replaceExpense(expense: Expense, shares: Share[], activity: Activity) {
-    await ok(this.db.from("expenses").update(expenseRow(expense)).eq("id", expense.id));
-    await ok(this.db.from("expense_shares").delete().eq("expense_id", expense.id));
-    await ok(this.db.from("expense_shares").insert(shares.map(shareRow)));
+  async replaceExpense(expense: Expense, payers: Payer[], shares: Share[], activity: Activity) {
+    await ok(this.sb().from("expenses").update(expenseTo(expense)).eq("id", expense.id));
+    await ok(this.sb().from("expense_payers").delete().eq("expense_id", expense.id));
+    await ok(this.sb().from("expense_shares").delete().eq("expense_id", expense.id));
+    if (payers.length) {
+      await ok(
+        this.sb()
+          .from("expense_payers")
+          .insert(payers.map((payer) => ({ expense_id: payer.expenseId, person_id: payer.personId, amount_cents: payer.amountCents }))),
+      );
+    }
+    if (shares.length) {
+      await ok(
+        this.sb()
+          .from("expense_shares")
+          .insert(
+            shares.map((share) => ({
+              id: share.id,
+              expense_id: share.expenseId,
+              person_id: share.personId,
+              amount_cents: share.amountCents,
+              exact_cents: share.exactCents,
+              percent_bps: share.percentBps,
+              share_units: share.shareUnits,
+            })),
+          ),
+      );
+    }
     await this.insertActivity(activity);
   }
 
   async softDeleteExpense(id: string, activity: Activity) {
-    await ok(this.db.from("expenses").update({ deleted_at: activity.createdAt }).eq("id", id));
+    await ok(this.sb().from("expenses").update({ deleted_at: activity.createdAt, updated_at: activity.createdAt }).eq("id", id));
     await this.insertActivity(activity);
+  }
+
+  async paymentsForGroups(groupIds: string[]) {
+    if (groupIds.length === 0) return [];
+    return (await rows<Row>(this.sb().from("payments").select("*").in("group_id", groupIds))).map(paymentFrom);
+  }
+
+  async paymentsLooseFor(personId: string) {
+    const debtors = await rows<Row>(
+      this.sb().from("payments").select("*").is("group_id", null).eq("debtor_person_id", personId),
+    );
+    const creditors = await rows<Row>(
+      this.sb().from("payments").select("*").is("group_id", null).eq("creditor_person_id", personId),
+    );
+    const byId = new Map<string, Payment>();
+    for (const row of [...debtors, ...creditors]) {
+      const payment = paymentFrom(row);
+      byId.set(payment.id, payment);
+    }
+    return [...byId.values()];
+  }
+
+  async payment(id: string) {
+    const row = await maybe<Row>(this.sb().from("payments").select("*").eq("id", id).maybeSingle());
+    return row ? paymentFrom(row) : null;
+  }
+
+  async paymentByTransaction(transactionId: string) {
+    const row = await maybe<Row>(this.sb().from("payments").select("*").eq("pey_transaction_id", transactionId).maybeSingle());
+    return row ? paymentFrom(row) : null;
+  }
+
+  async paymentByQr(qrId: string) {
+    const row = await maybe<Row>(this.sb().from("payments").select("*").eq("pey_qr_id", qrId).maybeSingle());
+    return row ? paymentFrom(row) : null;
+  }
+
+  async insertPayment(payment: Payment) {
+    await ok(this.sb().from("payments").insert(paymentTo(payment)));
+  }
+
+  async updatePayment(payment: Payment) {
+    await ok(this.sb().from("payments").update(paymentTo(payment)).eq("id", payment.id));
+  }
+
+  async activityFor(personId: string, limit: number) {
+    const memberships = await rows<Row>(this.sb().from("group_members").select("group_id").eq("person_id", personId));
+    const groupIds = memberships.map((row) => String(row.group_id));
+    const queries = [
+      rows<Row>(this.sb().from("activity").select("*").contains("visible_person_ids", [personId]).order("created_at", { ascending: false }).limit(limit)),
+    ];
+    if (groupIds.length) {
+      queries.push(
+        rows<Row>(this.sb().from("activity").select("*").in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
+      );
+    }
+    const lists = await Promise.all(queries);
+    const byId = new Map<string, Activity>();
+    for (const row of lists.flat()) {
+      const activity = activityFrom(row);
+      byId.set(activity.id, activity);
+    }
+    return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
   }
 
   async insertActivity(activity: Activity) {
     await ok(
-      this.db.from("activity").insert({
+      this.sb().from("activity").insert({
         id: activity.id,
         group_id: activity.groupId,
-        actor_member_id: activity.actorMemberId,
+        actor_person_id: activity.actorPersonId,
         kind: activity.kind,
         summary: activity.summary,
+        visible_person_ids: activity.visiblePersonIds,
         created_at: activity.createdAt,
       }),
     );
   }
 
-  async activityFor(groupIds: string[], limit: number) {
-    if (groupIds.length === 0) return [];
-    return (
-      await rows<Row>(
-        this.db.from("activity").select("*").in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit),
-      )
-    ).map(activityFrom);
-  }
-
-  async openSettlement(groupId: string) {
-    const row = await maybe<Row>(
-      this.db.from("settlements").select("*").eq("group_id", groupId).in("status", ["proposed", "collecting"]).maybeSingle(),
-    );
-    return row ? settlementFrom(row) : null;
-  }
-
-  async settlement(id: string) {
-    const row = await maybe<Row>(this.db.from("settlements").select("*").eq("id", id).maybeSingle());
-    return row ? settlementFrom(row) : null;
-  }
-
-  async settlements(groupId: string) {
-    return (await rows<Row>(this.db.from("settlements").select("*").eq("group_id", groupId))).map(settlementFrom);
-  }
-
-  async insertSettlement(settlement: Settlement, approvals: Approval[], transfers: Transfer[], activity: Activity) {
-    await ok(
-      this.db.from("settlements").insert({
-        id: settlement.id,
-        group_id: settlement.groupId,
-        proposed_by_member_id: settlement.proposedByMemberId,
-        status: settlement.status,
-        created_at: settlement.createdAt,
-        expires_at: settlement.expiresAt,
-        settled_at: settlement.settledAt,
-      }),
-    );
-    const approvalResult = await this.db.from("approvals").insert(
-      approvals.map((a) => ({
-        settlement_id: a.settlementId,
-        member_id: a.memberId,
-        status: a.status,
-        channel: a.channel,
-        decided_at: a.decidedAt,
-      })),
-    );
-    if (approvalResult.error) {
-      await this.db.from("settlements").delete().eq("id", settlement.id);
-      throw new Error(approvalResult.error.message);
-    }
-    if (transfers.length > 0) {
-      const transferResult = await this.db.from("transfers").insert(transfers.map(transferRow));
-      if (transferResult.error) {
-        await this.db.from("settlements").delete().eq("id", settlement.id);
-        throw new Error(transferResult.error.message);
-      }
-    }
-    await this.insertActivity(activity);
-  }
-
-  async updateSettlement(settlement: Settlement) {
-    await ok(
-      this.db
-        .from("settlements")
-        .update({ status: settlement.status, settled_at: settlement.settledAt, expires_at: settlement.expiresAt })
-        .eq("id", settlement.id),
-    );
-  }
-
-  async approvals(settlementId: string) {
-    return (await rows<Row>(this.db.from("approvals").select("*").eq("settlement_id", settlementId))).map(approvalFrom);
-  }
-
-  async setApproval(approval: Approval) {
-    await ok(
-      this.db
-        .from("approvals")
-        .update({ status: approval.status, channel: approval.channel, decided_at: approval.decidedAt })
-        .eq("settlement_id", approval.settlementId)
-        .eq("member_id", approval.memberId),
-    );
-  }
-
-  async transfers(settlementId: string) {
-    return (await rows<Row>(this.db.from("transfers").select("*").eq("settlement_id", settlementId))).map(transferFrom);
-  }
-
-  async transfersForGroups(groupIds: string[]) {
-    if (groupIds.length === 0) return [];
-    const settlements = await rows<Row>(
-      this.db.from("settlements").select("id").in("group_id", groupIds).neq("status", "cancelled"),
-    );
-    const ids = settlements.map((s) => String(s.id));
-    if (ids.length === 0) return [];
-    return (await rows<Row>(this.db.from("transfers").select("*").in("settlement_id", ids))).map(transferFrom);
-  }
-
-  async transfer(id: string) {
-    const row = await maybe<Row>(this.db.from("transfers").select("*").eq("id", id).maybeSingle());
-    return row ? transferFrom(row) : null;
-  }
-
-  async transferByTransaction(transactionId: string) {
-    const row = await maybe<Row>(this.db.from("transfers").select("*").eq("pey_transaction_id", transactionId).maybeSingle());
-    return row ? transferFrom(row) : null;
-  }
-
-  async transferByQr(qrId: string) {
-    const row = await maybe<Row>(this.db.from("transfers").select("*").eq("pey_qr_id", qrId).maybeSingle());
-    return row ? transferFrom(row) : null;
-  }
-
-  async updateTransfer(transfer: Transfer) {
-    await ok(this.db.from("transfers").update(transferRow(transfer)).eq("id", transfer.id));
-  }
-
-  async recordEvent(event: PeyEvent) {
-    const { error } = await this.db.from("pey_events").insert({
+  async recordEvent(event: PeyEventRow) {
+    const { error } = await this.sb().from("pey_events").insert({
       webhook_id: event.webhookId,
       type: event.type,
-      payload: event.payload ?? {},
+      payload: event.payload,
       note: event.note,
       processed_at: event.processedAt,
       created_at: event.createdAt,
     });
-    if (!error) return true;
-    if (error.message.toLowerCase().includes("duplicate") || error.message.toLowerCase().includes("unique")) return false;
-    throw new Error(error.message);
+    if (error) {
+      if (error.message.toLowerCase().includes("duplicate") || ("code" in error && error.code === "23505")) return false;
+      throw new Error(error.message);
+    }
+    return true;
   }
 
   async forgetEvent(webhookId: string) {
-    await ok(this.db.from("pey_events").delete().eq("webhook_id", webhookId));
+    await ok(this.sb().from("pey_events").delete().eq("webhook_id", webhookId));
   }
 
   async noteEvent(webhookId: string, note: string) {
     await ok(
-      this.db.from("pey_events").update({ note, processed_at: new Date().toISOString() }).eq("webhook_id", webhookId),
+      this.sb().from("pey_events").update({ note, processed_at: new Date().toISOString() }).eq("webhook_id", webhookId),
     );
   }
 
-  async messages(phone10: string, limit: number) {
-    const list = await rows<Row>(
-      this.db.from("bot_messages").select("*").eq("phone10", phone10).order("created_at", { ascending: false }).limit(limit),
-    );
-    return list.reverse().map((row) => ({
-      id: String(row.id),
-      phone10: String(row.phone10),
-      direction: row.direction as BotMessage["direction"],
-      body: String(row.body),
-      waMessageId: (row.wa_message_id as string | null) ?? null,
-      createdAt: String(row.created_at),
-    }));
+  async saveReceipt(id: string, bytes: Uint8Array, contentType: string) {
+    const { error } = await this.sb()
+      .storage.from("receipts")
+      .upload(id, bytes, { contentType, upsert: true });
+    if (error) throw new Error(error.message);
+    return `storage:${id}:${contentType}`;
   }
 
-  async insertMessage(message: BotMessage) {
-    await ok(
-      this.db.from("bot_messages").insert({
-        id: message.id,
-        phone10: message.phone10,
-        direction: message.direction,
-        body: message.body,
-        wa_message_id: message.waMessageId,
-        created_at: message.createdAt,
-      }),
-    );
+  async readReceipt(receiptPath: string) {
+    const match = /^storage:([^:]+):(.+)$/.exec(receiptPath);
+    if (!match) return null;
+    const { data, error } = await this.sb().storage.from("receipts").download(match[1]);
+    if (error || !data) return null;
+    const bytes = new Uint8Array(await data.arrayBuffer());
+    return { bytes, contentType: match[2] };
   }
-
-  async hasMessage(waMessageId: string) {
-    const row = await maybe<Row>(this.db.from("bot_messages").select("id").eq("wa_message_id", waMessageId).maybeSingle());
-    return !!row;
-  }
-
-  async draft(phone10: string) {
-    const row = await maybe<Row>(this.db.from("bot_drafts").select("*").eq("phone10", phone10).maybeSingle());
-    return row ? draftFrom(row) : null;
-  }
-
-  async saveDraft(draft: BotDraft) {
-    const { phone10, ...payload } = draft;
-    await ok(this.db.from("bot_drafts").upsert({ phone10, payload, updated_at: draft.updatedAt }));
-  }
-
-  async clearDraft(phone10: string) {
-    await ok(this.db.from("bot_drafts").delete().eq("phone10", phone10));
-  }
-
-  async resetDemo() {
-    throw new Error("Reiniciar la demo solo está disponible en modo mock.");
-  }
-}
-
-function expenseRow(expense: Expense) {
-  return {
-    id: expense.id,
-    group_id: expense.groupId,
-    payer_member_id: expense.payerMemberId,
-    amount_cents: expense.amountCents,
-    description: expense.description,
-    category: expense.category,
-    spent_on: expense.spentOn,
-    split_mode: expense.splitMode,
-    created_by: expense.createdBy,
-    created_at: expense.createdAt,
-    updated_at: expense.updatedAt,
-    deleted_at: expense.deletedAt,
-  };
-}
-
-function shareRow(share: Share) {
-  return {
-    id: share.id,
-    expense_id: share.expenseId,
-    member_id: share.memberId,
-    amount_cents: share.amountCents,
-    exact_cents: share.exactCents,
-    percent_bps: share.percentBps,
-    share_units: share.shareUnits,
-  };
-}
-
-function transferRow(transfer: Transfer) {
-  return {
-    id: transfer.id,
-    settlement_id: transfer.settlementId,
-    debtor_member_id: transfer.debtorMemberId,
-    creditor_member_id: transfer.creditorMemberId,
-    amount_cents: transfer.amountCents,
-    charge_cents: transfer.chargeCents,
-    status: transfer.status,
-    pey_transaction_id: transfer.peyTransactionId,
-    pey_codi_id: transfer.peyCodiId,
-    pey_qr_id: transfer.peyQrId,
-    qr_image: transfer.qrImage,
-    qr_token: transfer.qrToken,
-    num_ref: transfer.numRef,
-    bank_account_id: transfer.bankAccountId,
-    expires_at: transfer.expiresAt,
-    paid_at: transfer.paidAt,
-    tracking_key: transfer.trackingKey,
-    failure: transfer.failure,
-  };
 }

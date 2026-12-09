@@ -1,4 +1,5 @@
--- The mock app seeds itself the first time it runs (Vale, Ana, Luis, Sofi).
--- With Supabase, create those users from the dashboard or with
+-- The mock app seeds itself the first time it runs (Vale, Ana, Luis and Sofi).
+-- With Supabase, after 0003_web_split.sql, create those users with
 -- scripts/seed-supabase.mjs once the service role key is set.
 -- Do not insert into auth.users from this file: the columns move between versions.
+-- Groups are created in the app. The Oaxaca story is the mock seed.

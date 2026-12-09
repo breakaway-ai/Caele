@@ -1,43 +1,41 @@
-# Guion de 3 minutos
+# Guion — 3 minutos
 
-Hablar en español de México, a cámara o con la pantalla. Sin música que tape la voz. El demo corre con `PEY_MODE=mock` y `DEMO_CHARGE_CENTS=1`.
+Habla en español, a cámara, con la app en el teléfono o en una ventana angosta. `PEY_MODE=mock` y `DEMO_CHARGE_CENTS=1`. Entra como Vale (`vale@caele.app` / `caele-demo`). Ana ya tiene CLABE activa en la semilla.
 
-## 0:00 – 0:25 · El problema
+## 0:00 — Qué es (25 s)
 
-“En el viaje a Oaxaca alguien pagó la cabaña, alguien los tacos y alguien el mezcal. La cuenta está en el grupo de WhatsApp y nadie transfiere. Cáele es para eso: cuentas claras, amistades largas. Partes el gasto y lo cobras con CoDi.”
+«Cáele parte la cuenta y la cobra con CoDi. Cáele es el “ánimo, pon tu parte”. El lema es cuentas claras, amistades largas: ves quién debe, y el dinero va del banco de uno al banco del otro. Nosotros no lo tocamos.»
 
-Mostrar la portada, la frase y la cuenta de ejemplo (Vale, Sofi y Luis le deben a Ana).
+Muestra la portada: la frase, los tres pasos, el recuadro de CoDi.
 
-## 0:25 – 1:05 · La cuenta
+## 0:25 — El problema (20 s)
 
-Entrar como Vale, sin contraseña.
+«En el viaje a Oaxaca alguien pagó la cabaña, alguien los tacos, alguien la gasolina. El chat se llena de CLABEs y de “¿ya cayó?”. Cáele deja el saldo y el cobro en el mismo lugar.»
 
-“Vale, Ana, Luis y Sofi. Sofi no tiene cuenta: le basta el celular.”
+## 0:45 — Los gastos (40 s)
 
-Abrir *Viaje a Oaxaca*. Recorrer saldos: tres transferencias, todas hacia Ana. Abrir un gasto (tacos, partes iguales) y enseñar que se puede editar. Si da tiempo, en el chat de Vale: `pagué 120 de nieves entre Ana y yo`, y responder `sí` cuando el bot pida confirmación.
+Entra como Vale. Inicio: **te deben** y **debes**. Abre Viaje a Oaxaca. «Vale, Luis y Sofi le deben a Ana. El grupo puede simplificar esas deudas o ver cada gasto por separado.»
 
-## 1:05 – 2:20 · La resolución, que es el centro
+Agrega un gasto chico, partes iguales, o enseña uno que ya está. Si hay llave de IA, sube la foto de un ticket y deja que llene el monto. Si no, dilo en una frase: «la foto llena el formulario cuando hay AI Gateway; si no, se guarda y el monto se escribe a mano.»
 
-“Saldar no es un botón de ‘ya pagué’. Primero todos están de acuerdo.”
+## 1:25 — Saldar con CoDi (55 s)
 
-Picar *Proponer resolución*. Vale ya aprobó.
+«Vale le debe a Ana. Pagar con CoDi.»
 
-Salir, entrar como Ana (tiene la CLABE de demo activa) y aprobar. Entrar como Luis y aprobar.
+En la pantalla del cobro: el monto real, el aviso de que a pey viaja un centavo, el QR y el texto de la notificación. «Esto es un push a la app del banco y un QR por si no llega. El destino es la CLABE de Ana, no una cuenta de Cáele. Banxico puede tardar hasta cinco días hábiles en activar una CLABE nueva; por eso el estado se ve en el perfil.»
 
-Volver al simulador de WhatsApp, hablar como Sofi, y escribir `apruebo`.
+Toca **Simular pago CoDi**. «Este botón firma el mismo webhook que pey. No hay un atajo que marque pagado por dentro.»
 
-“Ya están los cuatro. Ahora sí sale el cobro.”
+El saldo de Vale con Ana en ese grupo baja. «Si ya se pagaron en efectivo, también se puede registrar, como en Splitwise.»
 
-Abrir la resolución. Enseñar que la deuda sigue siendo la real (ochocientos, doscientos…) y que el cargo CoDi, en la demo, es de un centavo. Decir en voz alta: “El dinero no entra a Cáele. pey cobra a la CLABE de Ana, la que registramos con `bankAccountId`. Si no estuviera activa, el cobro no se manda.”
+## 2:20 — Quién no tiene cuenta, y el dinero (25 s)
 
-Picar *Simular pago CoDi* en cada transferencia. La pantalla pasa a pagado, el sello dice saldado, y en el chat de Ana aparece que ya le liquidaron.
+«Sofi está en el grupo sin cuenta. Cuando se registre con su correo, reclama su lugar. El enlace del grupo hace lo mismo.»
 
-## 2:20 – 2:50 · Cómo está hecho
+«Una sola llave de pey. Cada cobro lleva la cuenta de quien recibe. Si no está activa, no cobramos a la plataforma.»
 
-“Por debajo: Next.js, Supabase con RLS, el webhook de pey firmado y deduplicado, y una consulta a `GET /transaction` por si el aviso se pierde. El mismo botón de simular firma un webhook de verdad: no hay un atajo que marque pagado a mano. Sin llaves, todo esto corre en mock.”
+## 2:45 — Cierre (15 s)
 
-## 2:50 – 3:00 · Cierre
+«Cáele: cuentas claras, amistades largas. El saldo en la web, el peso por CoDi, directo a tu amigo.»
 
-“Cáele. Para el Hackatón México 2026. Cuentas claras, amistades largas.”
-
-Dejar la portada o el sello *Saldado*.
+Cierra en la portada o en el inicio, con los dos números.

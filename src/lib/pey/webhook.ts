@@ -75,7 +75,7 @@ export function verifyPeyWebhook(rawBody: string, headers: Headers, secret = req
     transactionId: str(data.transactionId),
     codiQrId: str(data.codiQrId),
     bankAccountId: str(data.bankAccountId),
-    transferId: str(external.transferId),
+    transferId: str(external.transferId) ?? str(external.paymentId),
     amountCents: typeof data.amount === "number" ? pesosToCents(data.amount) : undefined,
     trackingKey: str(metadata.trackingKey),
     raw: payload,

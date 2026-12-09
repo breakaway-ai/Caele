@@ -1,46 +1,60 @@
 # Cómo probar Cáele
 
-No hacen falta llaves de Supabase, pey ni Meta. El modo de fábrica es mock.
+Dos caminos. El primero no pide llaves. El segundo es el sitio desplegado, después de aplicar la migración.
 
-## Preparar
+## En tu máquina
 
 ```bash
+git clone <este repo>
+cd Caele
 cp .env.example .env.local
 npm install
-npm test
 npm run dev
 ```
 
-Abre http://localhost:3000. En *Entrar* hay tres botones: Vale, Ana y Luis. La contraseña escrita es `caele-demo`.
+Abre http://localhost:3000.
 
-`npm test` cubre la división (igual, exacto, porcentaje, partes), la simplificación de deudas, la CLABE, los teléfonos, el lector de frases y los webhooks de pey: firma inválida, reenvío duplicado, monto corto, pago extra de un QR, reintento cuando el proceso falla, y el alta de cuenta. También corre la resolución completa en mock: aprobar, cobrar un centavo y marcar pagado una sola vez.
+`DATA_MODE=mock` y `PEY_MODE=mock` vienen en `.env.example`. No hace falta Supabase ni pey. La primera visita crea `.data/caele.json` con el viaje a Oaxaca y el depa.
 
-## Recorrido
+| Persona | Correo | Contraseña | Notas |
+| --- | --- | --- | --- |
+| Vale Mendoza | vale@caele.app | caele-demo | Debe en Oaxaca, le deben en el depa |
+| Ana Ruiz | ana@caele.app | caele-demo | CLABE activa en la demo |
+| Luis Ortega | luis@caele.app | caele-demo | Sin CLABE: no puede recibir CoDi todavía |
+| Sofi Beltrán | sofi@caele.app | — | Sin cuenta. Regístrate con ese correo para reclamar su lugar |
 
-1. Entra como Vale. En inicio ves cuánto debe y cuánto le deben, juntando Oaxaca y el depa.
-2. Abre *Viaje a Oaxaca*. Los saldos cierran en cero entre todos. El plan son tres pagos hacia Ana.
-3. Apunta un gasto, cámbialo y bórralo. Mientras no haya una resolución abierta, se puede.
-4. *Proponer resolución*. Vale queda aprobada. Ana, Luis y Sofi no.
-5. Entra como Ana y como Luis y pica *Apruebo*. Ana es quien tiene la CLABE de demo en estado activo: por eso el cobro puede salir a su nombre.
-6. En *Chat*, elige hablar como Sofi Beltrán y manda `apruebo`. También puedes preguntarle `¿cuánto debo?` o `pagué 80 de café entre Vale y yo` y contestar `sí`.
-7. Vuelve a la resolución. El estado es *Cobrando con CoDi*. Cada tarjeta dice la deuda real y ofrece *Simular pago CoDi*. El cargo que se simula es de $0.01 porque `DEMO_CHARGE_CENTS=1`.
-8. Simula los tres pagos. La resolución queda saldada y, en el chat de Ana, hay un aviso por cada abono.
-9. Picar otra vez el mismo pago no duplica: el webhook trae otro id, pero el cobro ya está pagado y se ignora como pago extra.
-10. En *Tú* se registra una CLABE. En mock pasa a activa al momento y no guardamos los 18 dígitos. *Reiniciar datos de demo* vuelve a la semilla.
+En la portada, **Entrar** y luego **Entrar como Vale**.
 
-Si propones saldar el *Depa* antes de que Vale tenga CLABE activa, su cobro queda bloqueado a propósito. No se manda a la cuenta de la plataforma. Registra la CLABE de Vale y usa *Reenviar cobros*.
+### Recorrido
 
-## Con pey y Meta de verdad
+1. Inicio: **Te deben** y **Debes**. Abre **Viaje a Oaxaca**.
+2. Mira las deudas. Apaga y prende **Simplificar deudas**: cambia quién le paga a quién, no el total.
+3. **Agregar gasto**. Elige quién pagó, partes iguales o montos, y guarda. Edítalo o bórralo.
+4. Si quieres la foto: en el mismo formulario súbela. Sin `AI_GATEWAY_API_KEY` verás que hay que escribir el monto; la foto igual se guarda.
+5. En una deuda donde Vale le debe a Ana, **Pagar con CoDi**.
+6. Debe verse el QR, el aviso del centavo de demo y **Simular pago CoDi**. Tócalo. El estado pasa a pagado y el saldo baja. Tócalo otra vez: no se vuelve a descontar.
+7. **Registrar pago en efectivo** en otra deuda. El saldo se mueve sin pey.
+8. Copia el enlace de invitación. Ábrelo en una ventana privada: pide cuenta. Si te registras como Sofi (`sofi@caele.app`), entras al grupo que ya tenía su nombre.
+9. En **Cuenta**, el estado de la CLABE. En mock, registrarla la deja activa al momento. El texto dice que Banxico puede tardar hasta 5 días hábiles.
+10. Ana puede entrar y ver el pago del otro lado. Luis, si intentas pagarle con CoDi, ve que su CLABE no está activa: el cobro no sale.
 
-1. Aplica `supabase/migrations/0001_init.sql`.
-2. Llena las variables de Supabase y pon `DATA_MODE=supabase`. En Auth, desactiva *Confirm email*.
-3. Crea la API key en el portal de pey, pon `PEY_MODE=live`, el secreto, y el webhook en `https://tu-dominio/api/pey`.
-4. Deja `DEMO_CHARGE_CENTS=1` para no quemar dinero. La CLABE de prueba que pey documenta (`012180015826225713`) se activa el mismo día y **no devuelve los pagos**.
-5. Para WhatsApp: `WHATSAPP_MODE=live`, token, phone number id, secreto de la app y verify token. El webhook de Meta es `https://tu-dominio/api/whatsapp`.
-6. `POST /api/dev/pey/confirm` con `{ "transferId": "..." }` solo existe en mock. En live el pago lo marca el webhook o `GET /transaction/{id}` al abrir la resolución.
+`npm test` cubre la división, la simplificación, el saldado y el webhook.
 
-## Qué mirar si algo no cuadra
+## En https://caele-gamma.vercel.app
 
-- Un cobro *bloqueado* es una CLABE que no está `ACTIVE`. Es el comportamiento esperado.
-- Sin `AI_GATEWAY_API_KEY` el bot no lee fotos reales. El botón *Ticket de ejemplo* sí deja un borrador de $186 para confirmar.
-- El simulador de WhatsApp solo deja hablar como otra persona cuando `WHATSAPP_MODE=mock`.
+Antes de juzgar el despliegue:
+
+1. Aplica `supabase/migrations/0003_web_split.sql` en el proyecto `webnxjozppmkeuylsvdj`. Es destructiva con los datos de prueba: borra WhatsApp, la resolución grupal (y las columnas de `0002`) y rearma grupos y gastos. Los perfiles se conservan y ganan correo. No la corras dos veces cuando ya haya datos reales.
+2. En Authentication, desactiva **Confirm email**.
+3. En Vercel: `DATA_MODE=supabase`, `PEY_MODE=mock`, `DEMO_CHARGE_CENTS=1`, las tres llaves de Supabase y `PEY_WEBHOOK_SECRET`. Quita las variables `WHATSAPP_*`, `META_APP_SECRET` y `BOT_WHATSAPP`.
+4. `node scripts/seed-supabase.mjs` con la service role, para crear a Vale, Ana y Luis. Los grupos se crean en la app (la historia de Oaxaca vive en el modo mock).
+
+El botón **Simular pago CoDi** solo aparece con `PEY_MODE=mock`. Para un cobro real: `PEY_MODE=live`, `PEY_API_KEY`, el webhook de pey apuntando a `https://caele-gamma.vercel.app/api/pey`, y una CLABE que Banxico ya haya pasado a `ACTIVE`. Con la CLABE de prueba de pey usa solo un centavo: ese dinero no regresa.
+
+## Qué debe verse
+
+- Portada en español, con la frase, los tres pasos y CoDi.
+- Saldos en pesos mexicanos.
+- Un cobro que no se marca pagado hasta el webhook.
+- Un pago en efectivo que sí mueve el saldo al momento.
+- La CLABE con estado, y la frase de los 5 días hábiles.

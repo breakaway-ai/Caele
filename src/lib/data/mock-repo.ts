@@ -4,27 +4,24 @@ import { checkPassword } from "@/lib/auth/passwords";
 import { buildSeed, publicProfile } from "./seed";
 import type {
   Activity,
-  Approval,
-  BotDraft,
-  BotMessage,
   Db,
   Expense,
+  Friendship,
   Group,
-  Member,
-  PeyEvent,
+  GroupMember,
+  Payer,
+  Payment,
+  Person,
+  PeyEventRow,
   Profile,
   Repo,
-  Settlement,
   Share,
   StoredProfile,
-  Transfer,
 } from "./types";
 
 const FILE = path.join(process.cwd(), ".data", "caele.json");
 
-function withoutPassword(profile: StoredProfile): Profile {
-  return publicProfile(profile);
-}
+const emailOf = (value: string | null | undefined) => value?.trim().toLowerCase() ?? null;
 
 export class MockRepo implements Repo {
   constructor(private readonly file = FILE) {}
@@ -51,7 +48,7 @@ export class MockRepo implements Repo {
     try {
       const raw = await readFile(this.file, "utf8");
       const parsed = JSON.parse(raw) as Db;
-      if (parsed.version !== 1) throw new Error("version");
+      if (parsed.version !== 2) throw new Error("version");
       this.db = parsed;
     } catch {
       this.db = buildSeed();
@@ -65,139 +62,312 @@ export class MockRepo implements Repo {
     await writeFile(this.file, JSON.stringify(db));
   }
 
+  private receiptFile(id: string) {
+    return path.join(path.dirname(this.file), "receipts", id);
+  }
+
   profile(id: string) {
     return this.run((db) => {
-      const found = db.profiles.find((p) => p.id === id);
-      return found ? withoutPassword(found) : null;
+      const found = db.profiles.find((item) => item.id === id);
+      return found ? publicProfile(found) : null;
+    });
+  }
+
+  profileByEmail(email: string) {
+    return this.run((db) => {
+      const found = db.profiles.find((item) => emailOf(item.email) === emailOf(email));
+      return found ? publicProfile(found) : null;
     });
   }
 
   profileByPhone(phone10: string) {
     return this.run((db) => {
-      const found = db.profiles.find((p) => p.phone10 === phone10);
-      return found ? withoutPassword(found) : null;
+      const found = db.profiles.find((item) => item.phone10 === phone10);
+      return found ? publicProfile(found) : null;
     });
   }
 
   profileByBank(peyBankAccountId: string) {
     return this.run((db) => {
-      const found = db.profiles.find((p) => p.peyBankAccountId === peyBankAccountId);
-      return found ? withoutPassword(found) : null;
+      const found = db.profiles.find((item) => item.peyBankAccountId === peyBankAccountId);
+      return found ? publicProfile(found) : null;
     });
   }
 
-  verifyPassword(phone10: string, password: string) {
+  verifyPassword(email: string, password: string) {
     return this.run((db) => {
-      const found = db.profiles.find((p) => p.phone10 === phone10);
+      const found = db.profiles.find((item) => emailOf(item.email) === emailOf(email));
       if (!found || !checkPassword(password, found.passwordHash)) return null;
-      return withoutPassword(found);
+      return publicProfile(found);
     });
   }
 
   insertProfile(profile: StoredProfile) {
     return this.run((db) => {
-      if (db.profiles.some((p) => p.phone10 === profile.phone10 || p.id === profile.id)) {
+      if (db.profiles.some((item) => item.id === profile.id || emailOf(item.email) === emailOf(profile.email))) {
+        throw new Error("Ese correo ya tiene cuenta.");
+      }
+      if (profile.phone10 && db.profiles.some((item) => item.phone10 === profile.phone10)) {
         throw new Error("Ese celular ya tiene cuenta.");
       }
-      db.profiles.push(profile);
+      db.profiles.push({ ...profile, email: emailOf(profile.email) ?? profile.email });
     });
   }
 
   updateProfile(id: string, patch: Partial<Profile>) {
     return this.run((db) => {
-      const found = db.profiles.find((p) => p.id === id);
+      const found = db.profiles.find((item) => item.id === id);
       if (!found) throw new Error("No encontramos la cuenta.");
       Object.assign(found, patch);
+      if (patch.email) found.email = emailOf(patch.email) ?? found.email;
     });
   }
 
-  linkMembers(profileId: string, phone10: string) {
+  person(id: string) {
+    return this.run((db) => db.people.find((item) => item.id === id) ?? null);
+  }
+
+  personByProfile(profileId: string) {
+    return this.run((db) => db.people.find((item) => item.profileId === profileId) ?? null);
+  }
+
+  personByEmail(email: string) {
+    return this.run((db) => db.people.find((item) => emailOf(item.email) === emailOf(email)) ?? null);
+  }
+
+  personByPhone(phone10: string) {
+    return this.run((db) => db.people.find((item) => item.phone10 === phone10) ?? null);
+  }
+
+  people(ids: string[]) {
+    return this.run((db) => db.people.filter((item) => ids.includes(item.id)));
+  }
+
+  insertPerson(person: Person) {
     return this.run((db) => {
-      for (const member of db.members) {
-        if (member.phone10 === phone10 && !member.profileId) member.profileId = profileId;
+      db.people.push({ ...person, email: emailOf(person.email) });
+    });
+  }
+
+  updatePerson(id: string, patch: Partial<Person>) {
+    return this.run((db) => {
+      const found = db.people.find((item) => item.id === id);
+      if (!found) throw new Error("No encontramos a la persona.");
+      Object.assign(found, patch);
+      if (patch.email !== undefined) found.email = emailOf(patch.email);
+    });
+  }
+
+  mergePeople(fromId: string, intoId: string) {
+    return this.run((db) => {
+      if (fromId === intoId) return;
+      const into = db.people.find((item) => item.id === intoId);
+      if (!into) throw new Error("No encontramos a la persona.");
+      const moveMember = (member: GroupMember) => {
+        const clash = db.members.some((item) => item.groupId === member.groupId && item.personId === intoId);
+        if (clash) db.members = db.members.filter((item) => item.id !== member.id);
+        else member.personId = intoId;
+      };
+      for (const member of db.members.filter((item) => item.personId === fromId)) moveMember(member);
+      const payers = [...db.payers];
+      db.payers = [];
+      for (const payer of payers) {
+        const personId = payer.personId === fromId ? intoId : payer.personId;
+        const existing = db.payers.find((item) => item.expenseId === payer.expenseId && item.personId === personId);
+        if (existing && existing !== payer) existing.amountCents += payer.amountCents;
+        else db.payers.push({ ...payer, personId });
       }
+      const shares = [...db.shares];
+      db.shares = [];
+      for (const share of shares) {
+        const personId = share.personId === fromId ? intoId : share.personId;
+        const existing = db.shares.find((item) => item.expenseId === share.expenseId && item.personId === personId);
+        if (existing) existing.amountCents += share.amountCents;
+        else db.shares.push({ ...share, personId });
+      }
+      for (const payment of db.payments) {
+        if (payment.debtorPersonId === fromId) payment.debtorPersonId = intoId;
+        if (payment.creditorPersonId === fromId) payment.creditorPersonId = intoId;
+      }
+      db.payments = db.payments.filter((payment) => payment.debtorPersonId !== payment.creditorPersonId);
+      db.friendships = db.friendships
+        .map((row) => (row.personId === fromId ? { ...row, personId: intoId } : row))
+        .filter((row, index, list) => list.findIndex((item) => item.ownerId === row.ownerId && item.personId === row.personId) === index)
+        .filter((row) => db.people.find((item) => item.profileId === row.ownerId)?.id !== row.personId);
+      for (const activity of db.activity) {
+        if (activity.actorPersonId === fromId) activity.actorPersonId = intoId;
+        activity.visiblePersonIds = [...new Set(activity.visiblePersonIds.map((id) => (id === fromId ? intoId : id)))];
+      }
+      db.people = db.people.filter((item) => item.id !== fromId);
+    });
+  }
+
+  friendships(ownerId: string) {
+    return this.run((db) => db.friendships.filter((row) => row.ownerId === ownerId));
+  }
+
+  friendOwners(personId: string) {
+    return this.run((db) => db.friendships.filter((row) => row.personId === personId));
+  }
+
+  insertFriendship(row: Friendship) {
+    return this.run((db) => {
+      if (db.friendships.some((item) => item.ownerId === row.ownerId && item.personId === row.personId)) return;
+      db.friendships.push(row);
     });
   }
 
   group(id: string) {
-    return this.run((db) => db.groups.find((g) => g.id === id) ?? null);
+    return this.run((db) => db.groups.find((item) => item.id === id) ?? null);
   }
 
-  groupsForProfile(profileId: string) {
+  groupByInvite(token: string) {
+    return this.run((db) => db.groups.find((item) => item.inviteToken === token) ?? null);
+  }
+
+  groupsForPerson(personId: string) {
     return this.run((db) => {
-      const ids = new Set(db.members.filter((m) => m.profileId === profileId).map((m) => m.groupId));
-      return db.groups.filter((g) => ids.has(g.id));
+      const ids = new Set(db.members.filter((member) => member.personId === personId).map((member) => member.groupId));
+      return db.groups.filter((group) => ids.has(group.id));
     });
   }
 
-  groupsForPhone(phone10: string) {
-    return this.run((db) => {
-      const ids = new Set(db.members.filter((m) => m.phone10 === phone10).map((m) => m.groupId));
-      return db.groups.filter((g) => ids.has(g.id));
-    });
-  }
-
-  insertGroup(group: Group, owner: Member) {
+  insertGroup(group: Group, owner: GroupMember) {
     return this.run((db) => {
       db.groups.push(group);
       db.members.push(owner);
     });
   }
 
-  members(groupId: string) {
-    return this.run((db) => db.members.filter((m) => m.groupId === groupId));
-  }
-
-  member(id: string) {
-    return this.run((db) => db.members.find((m) => m.id === id) ?? null);
-  }
-
-  insertMember(member: Member) {
+  updateGroup(group: Group) {
     return this.run((db) => {
-      if (db.members.some((m) => m.groupId === member.groupId && m.phone10 === member.phone10)) {
+      const index = db.groups.findIndex((item) => item.id === group.id);
+      if (index < 0) throw new Error("No encontramos el grupo.");
+      db.groups[index] = group;
+    });
+  }
+
+  members(groupId: string) {
+    return this.run((db) => db.members.filter((member) => member.groupId === groupId));
+  }
+
+  membershipsForPerson(personId: string) {
+    return this.run((db) => db.members.filter((member) => member.personId === personId));
+  }
+
+  memberInGroup(groupId: string, personId: string) {
+    return this.run((db) => db.members.find((member) => member.groupId === groupId && member.personId === personId) ?? null);
+  }
+
+  insertMember(member: GroupMember) {
+    return this.run((db) => {
+      if (db.members.some((item) => item.groupId === member.groupId && item.personId === member.personId)) {
         throw new Error("Esa persona ya está en el grupo.");
       }
       db.members.push(member);
     });
   }
 
-  expenses(groupId: string) {
-    return this.run((db) => db.expenses.filter((e) => e.groupId === groupId && !e.deletedAt));
+  expensesInGroups(groupIds: string[]) {
+    return this.run((db) => db.expenses.filter((expense) => expense.groupId && groupIds.includes(expense.groupId) && !expense.deletedAt));
+  }
+
+  expensesLooseFor(personId: string) {
+    return this.run((db) => {
+      const ids = new Set<string>();
+      for (const payer of db.payers) if (payer.personId === personId) ids.add(payer.expenseId);
+      for (const share of db.shares) if (share.personId === personId) ids.add(share.expenseId);
+      return db.expenses.filter((expense) => expense.groupId === null && !expense.deletedAt && ids.has(expense.id));
+    });
   }
 
   expense(id: string) {
-    return this.run((db) => db.expenses.find((e) => e.id === id) ?? null);
+    return this.run((db) => db.expenses.find((item) => item.id === id) ?? null);
+  }
+
+  payersFor(expenseIds: string[]) {
+    return this.run((db) => db.payers.filter((payer) => expenseIds.includes(payer.expenseId)));
   }
 
   sharesFor(expenseIds: string[]) {
-    return this.run((db) => db.shares.filter((s) => expenseIds.includes(s.expenseId)));
+    return this.run((db) => db.shares.filter((share) => expenseIds.includes(share.expenseId)));
   }
 
-  insertExpense(expense: Expense, shares: Share[], activity: Activity) {
+  insertExpense(expense: Expense, payers: Payer[], shares: Share[], activity: Activity) {
     return this.run((db) => {
       db.expenses.push(expense);
+      db.payers.push(...payers);
       db.shares.push(...shares);
       db.activity.push(activity);
     });
   }
 
-  replaceExpense(expense: Expense, shares: Share[], activity: Activity) {
+  replaceExpense(expense: Expense, payers: Payer[], shares: Share[], activity: Activity) {
     return this.run((db) => {
-      const index = db.expenses.findIndex((e) => e.id === expense.id);
+      const index = db.expenses.findIndex((item) => item.id === expense.id);
       if (index < 0) throw new Error("No encontramos el gasto.");
       db.expenses[index] = expense;
-      db.shares = db.shares.filter((s) => s.expenseId !== expense.id);
-      db.shares.push(...shares);
+      db.payers = db.payers.filter((payer) => payer.expenseId !== expense.id).concat(payers);
+      db.shares = db.shares.filter((share) => share.expenseId !== expense.id).concat(shares);
       db.activity.push(activity);
     });
   }
 
   softDeleteExpense(id: string, activity: Activity) {
     return this.run((db) => {
-      const expense = db.expenses.find((e) => e.id === id);
-      if (!expense) throw new Error("No encontramos el gasto.");
-      expense.deletedAt = activity.createdAt;
+      const found = db.expenses.find((item) => item.id === id);
+      if (!found) throw new Error("No encontramos el gasto.");
+      found.deletedAt = activity.createdAt;
+      found.updatedAt = activity.createdAt;
       db.activity.push(activity);
+    });
+  }
+
+  paymentsForGroups(groupIds: string[]) {
+    return this.run((db) => db.payments.filter((payment) => payment.groupId && groupIds.includes(payment.groupId)));
+  }
+
+  paymentsLooseFor(personId: string) {
+    return this.run((db) =>
+      db.payments.filter(
+        (payment) => payment.groupId === null && (payment.debtorPersonId === personId || payment.creditorPersonId === personId),
+      ),
+    );
+  }
+
+  payment(id: string) {
+    return this.run((db) => db.payments.find((item) => item.id === id) ?? null);
+  }
+
+  paymentByTransaction(transactionId: string) {
+    return this.run((db) => db.payments.find((item) => item.peyTransactionId === transactionId) ?? null);
+  }
+
+  paymentByQr(qrId: string) {
+    return this.run((db) => db.payments.find((item) => item.peyQrId === qrId) ?? null);
+  }
+
+  insertPayment(payment: Payment) {
+    return this.run((db) => {
+      db.payments.push(payment);
+    });
+  }
+
+  updatePayment(payment: Payment) {
+    return this.run((db) => {
+      const index = db.payments.findIndex((item) => item.id === payment.id);
+      if (index < 0) throw new Error("No encontramos el pago.");
+      db.payments[index] = payment;
+    });
+  }
+
+  activityFor(personId: string, limit: number) {
+    return this.run((db) => {
+      const groups = new Set(db.members.filter((member) => member.personId === personId).map((member) => member.groupId));
+      return db.activity
+        .filter((item) => (item.groupId && groups.has(item.groupId)) || item.visiblePersonIds.includes(personId))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, limit);
     });
   }
 
@@ -207,99 +377,9 @@ export class MockRepo implements Repo {
     });
   }
 
-  activityFor(groupIds: string[], limit: number) {
-    return this.run((db) =>
-      db.activity
-        .filter((a) => groupIds.includes(a.groupId))
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .slice(0, limit),
-    );
-  }
-
-  openSettlement(groupId: string) {
-    return this.run(
-      (db) => db.settlements.find((s) => s.groupId === groupId && (s.status === "proposed" || s.status === "collecting")) ?? null,
-    );
-  }
-
-  settlement(id: string) {
-    return this.run((db) => db.settlements.find((s) => s.id === id) ?? null);
-  }
-
-  settlements(groupId: string) {
-    return this.run((db) => db.settlements.filter((s) => s.groupId === groupId));
-  }
-
-  insertSettlement(settlement: Settlement, approvals: Approval[], transfers: Transfer[], activity: Activity) {
+  recordEvent(event: PeyEventRow) {
     return this.run((db) => {
-      if (db.settlements.some((s) => s.groupId === settlement.groupId && (s.status === "proposed" || s.status === "collecting"))) {
-        throw new Error("Este grupo ya tiene una resolución abierta.");
-      }
-      db.settlements.push(settlement);
-      db.approvals.push(...approvals);
-      db.transfers.push(...transfers);
-      db.activity.push(activity);
-    });
-  }
-
-  updateSettlement(settlement: Settlement) {
-    return this.run((db) => {
-      const index = db.settlements.findIndex((s) => s.id === settlement.id);
-      if (index < 0) throw new Error("No encontramos la resolución.");
-      db.settlements[index] = settlement;
-    });
-  }
-
-  approvals(settlementId: string) {
-    return this.run((db) => db.approvals.filter((a) => a.settlementId === settlementId));
-  }
-
-  setApproval(approval: Approval) {
-    return this.run((db) => {
-      const index = db.approvals.findIndex(
-        (a) => a.settlementId === approval.settlementId && a.memberId === approval.memberId,
-      );
-      if (index < 0) throw new Error("Esa persona no está en la resolución.");
-      db.approvals[index] = approval;
-    });
-  }
-
-  transfers(settlementId: string) {
-    return this.run((db) => db.transfers.filter((t) => t.settlementId === settlementId));
-  }
-
-  transfersForGroups(groupIds: string[]) {
-    return this.run((db) => {
-      const ids = new Set(
-        db.settlements.filter((s) => groupIds.includes(s.groupId) && s.status !== "cancelled").map((s) => s.id),
-      );
-      return db.transfers.filter((t) => ids.has(t.settlementId));
-    });
-  }
-
-  transfer(id: string) {
-    return this.run((db) => db.transfers.find((t) => t.id === id) ?? null);
-  }
-
-  transferByTransaction(transactionId: string) {
-    return this.run((db) => db.transfers.find((t) => t.peyTransactionId === transactionId) ?? null);
-  }
-
-  transferByQr(qrId: string) {
-    return this.run((db) => db.transfers.find((t) => t.peyQrId === qrId) ?? null);
-  }
-
-  updateTransfer(transfer: Transfer) {
-    return this.run((db) => {
-      const index = db.transfers.findIndex((t) => t.id === transfer.id);
-      if (index < 0) throw new Error("No encontramos el cobro.");
-      db.transfers[index] = transfer;
-    });
-  }
-
-  recordEvent(event: PeyEvent) {
-    return this.run((db) => {
-      if (db.events.some((e) => e.webhookId === event.webhookId)) return false;
+      if (db.events.some((item) => item.webhookId === event.webhookId)) return false;
       db.events.push(event);
       return true;
     });
@@ -307,72 +387,35 @@ export class MockRepo implements Repo {
 
   forgetEvent(webhookId: string) {
     return this.run((db) => {
-      db.events = db.events.filter((e) => e.webhookId !== webhookId);
+      db.events = db.events.filter((item) => item.webhookId !== webhookId);
     });
   }
 
   noteEvent(webhookId: string, note: string) {
     return this.run((db) => {
-      const event = db.events.find((e) => e.webhookId === webhookId);
-      if (event) {
-        event.note = note;
-        event.processedAt = new Date().toISOString();
+      const found = db.events.find((item) => item.webhookId === webhookId);
+      if (found) {
+        found.note = note;
+        found.processedAt = new Date().toISOString();
       }
     });
   }
 
-  messages(phone10: string, limit: number) {
-    return this.run((db) =>
-      db.messages
-        .filter((m) => m.phone10 === phone10)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-        .slice(-limit),
-    );
+  async saveReceipt(id: string, bytes: Uint8Array, contentType: string) {
+    const file = this.receiptFile(id);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, bytes);
+    return `local:${id}:${contentType}`;
   }
 
-  insertMessage(message: BotMessage) {
-    return this.run((db) => {
-      db.messages.push(message);
-    });
-  }
-
-  hasMessage(waMessageId: string) {
-    return this.run((db) => db.messages.some((m) => m.waMessageId === waMessageId));
-  }
-
-  draft(phone10: string) {
-    return this.run((db) => db.drafts.find((d) => d.phone10 === phone10) ?? null);
-  }
-
-  saveDraft(draft: BotDraft) {
-    return this.run((db) => {
-      db.drafts = db.drafts.filter((d) => d.phone10 !== draft.phone10);
-      db.drafts.push(draft);
-    });
-  }
-
-  clearDraft(phone10: string) {
-    return this.run((db) => {
-      db.drafts = db.drafts.filter((d) => d.phone10 !== phone10);
-    });
-  }
-
-  resetDemo() {
-    return this.run((db) => {
-      const fresh = buildSeed();
-      Object.assign(db, fresh);
-      db.profiles = fresh.profiles;
-      db.groups = fresh.groups;
-      db.members = fresh.members;
-      db.expenses = fresh.expenses;
-      db.shares = fresh.shares;
-      db.activity = fresh.activity;
-      db.settlements = fresh.settlements;
-      db.approvals = fresh.approvals;
-      db.transfers = fresh.transfers;
-      db.events = fresh.events;
-      db.messages = fresh.messages;
-      db.drafts = fresh.drafts;
-    });
+  async readReceipt(receiptPath: string) {
+    const match = /^local:([^:]+):(.+)$/.exec(receiptPath);
+    if (!match) return null;
+    try {
+      const bytes = await readFile(this.receiptFile(match[1]));
+      return { bytes, contentType: match[2] };
+    } catch {
+      return null;
+    }
   }
 }
