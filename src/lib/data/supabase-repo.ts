@@ -203,9 +203,20 @@ const paymentTo = (payment: Payment) => ({
   created_at: payment.createdAt,
 });
 
+function embedded(value: unknown): Row | null {
+  if (!value || typeof value !== "object") return null;
+  if (Array.isArray(value)) {
+    const first = value[0];
+    return first && typeof first === "object" ? (first as Row) : null;
+  }
+  return value as Row;
+}
+
 export class SupabaseRepo implements Repo {
+  private readonly database = client();
+
   private sb() {
-    return client();
+    return this.database;
   }
 
   async profile(id: string) {
@@ -361,10 +372,13 @@ export class SupabaseRepo implements Repo {
   }
 
   async groupsForPerson(personId: string) {
-    const memberships = await rows<Row>(this.sb().from("group_members").select("group_id").eq("person_id", personId));
-    const ids = memberships.map((row) => String(row.group_id));
-    if (ids.length === 0) return [];
-    return (await rows<Row>(this.sb().from("groups").select("*").in("id", ids))).map(groupFrom);
+    const data = await rows<Row>(this.sb().from("group_members").select("groups(*)").eq("person_id", personId));
+    const groups: Group[] = [];
+    for (const row of data) {
+      const groupRow = embedded(row.groups);
+      if (groupRow) groups.push(groupFrom(groupRow));
+    }
+    return groups;
   }
 
   async insertGroup(group: Group, owner: GroupMember) {
@@ -392,6 +406,11 @@ export class SupabaseRepo implements Repo {
 
   async members(groupId: string) {
     return (await rows<Row>(this.sb().from("group_members").select("*").eq("group_id", groupId))).map(memberFrom);
+  }
+
+  async membersInGroups(groupIds: string[]) {
+    if (groupIds.length === 0) return [];
+    return (await rows<Row>(this.sb().from("group_members").select("*").in("group_id", groupIds))).map(memberFrom);
   }
 
   async membershipsForPerson(personId: string) {
@@ -425,13 +444,18 @@ export class SupabaseRepo implements Repo {
   }
 
   async expensesLooseFor(personId: string) {
-    const payerRows = await rows<Row>(this.sb().from("expense_payers").select("expense_id").eq("person_id", personId));
-    const shareRows = await rows<Row>(this.sb().from("expense_shares").select("expense_id").eq("person_id", personId));
-    const ids = [...new Set([...payerRows, ...shareRows].map((row) => String(row.expense_id)))];
-    if (ids.length === 0) return [];
-    return (
-      await rows<Row>(this.sb().from("expenses").select("*").in("id", ids).is("group_id", null).is("deleted_at", null))
-    ).map(expenseFrom);
+    const [payerRows, shareRows] = await Promise.all([
+      rows<Row>(this.sb().from("expense_payers").select("expenses(*)").eq("person_id", personId)),
+      rows<Row>(this.sb().from("expense_shares").select("expenses(*)").eq("person_id", personId)),
+    ]);
+    const byId = new Map<string, Expense>();
+    for (const row of [...payerRows, ...shareRows]) {
+      const expenseRow = embedded(row.expenses);
+      if (!expenseRow || expenseRow.group_id || expenseRow.deleted_at) continue;
+      const expense = expenseFrom(expenseRow);
+      byId.set(expense.id, expense);
+    }
+    return [...byId.values()];
   }
 
   async expense(id: string) {
@@ -510,9 +534,12 @@ export class SupabaseRepo implements Repo {
   }
 
   async receiptFor(expenseId: string) {
-    const header = await maybe<Row>(this.sb().from("receipts").select("*").eq("expense_id", expenseId).maybeSingle());
+    const [header, itemRows] = await Promise.all([
+      maybe<Row>(this.sb().from("receipts").select("*").eq("expense_id", expenseId).maybeSingle()),
+      rows<Row>(this.sb().from("receipt_items").select("*").eq("expense_id", expenseId).order("position")),
+    ]);
     if (!header) return null;
-    const items = (await rows<Row>(this.sb().from("receipt_items").select("*").eq("expense_id", expenseId).order("position"))).map(
+    const items = itemRows.map(
       (row): import("./types").ReceiptItemRow => ({
         id: String(row.id),
         expenseId: String(row.expense_id),
@@ -602,12 +629,10 @@ export class SupabaseRepo implements Repo {
   }
 
   async paymentsLooseFor(personId: string) {
-    const debtors = await rows<Row>(
-      this.sb().from("payments").select("*").is("group_id", null).eq("debtor_person_id", personId),
-    );
-    const creditors = await rows<Row>(
-      this.sb().from("payments").select("*").is("group_id", null).eq("creditor_person_id", personId),
-    );
+    const [debtors, creditors] = await Promise.all([
+      rows<Row>(this.sb().from("payments").select("*").is("group_id", null).eq("debtor_person_id", personId)),
+      rows<Row>(this.sb().from("payments").select("*").is("group_id", null).eq("creditor_person_id", personId)),
+    ]);
     const byId = new Map<string, Payment>();
     for (const row of [...debtors, ...creditors]) {
       const payment = paymentFrom(row);
@@ -639,9 +664,12 @@ export class SupabaseRepo implements Repo {
     await ok(this.sb().from("payments").update(paymentTo(payment)).eq("id", payment.id));
   }
 
-  async activityFor(personId: string, limit: number) {
-    const memberships = await rows<Row>(this.sb().from("group_members").select("group_id").eq("person_id", personId));
-    const groupIds = memberships.map((row) => String(row.group_id));
+  async activityFor(personId: string, limit: number, knownGroupIds?: string[]) {
+    const groupIds =
+      knownGroupIds ??
+      (await rows<Row>(this.sb().from("group_members").select("group_id").eq("person_id", personId))).map((row) =>
+        String(row.group_id),
+      );
     const queries = [
       rows<Row>(this.sb().from("activity").select("*").contains("visible_person_ids", [personId]).order("created_at", { ascending: false }).limit(limit)),
     ];

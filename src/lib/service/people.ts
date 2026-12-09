@@ -8,6 +8,24 @@ export function normalizeEmail(raw: string): string | null {
   return email;
 }
 
+/**
+ * Read path. Reuses the request session when one exists.
+ * Creates the person only if sign-in never did, and does not update an existing row.
+ */
+export async function loadPerson(profile: Profile): Promise<Person> {
+  const known = await lookupSessionPerson(profile.id);
+  if (known) return known;
+  if (known === null) return ensurePerson(profile);
+  const existing = await db().personByProfile(profile.id);
+  if (existing) return existing;
+  return ensurePerson(profile);
+}
+
+async function lookupSessionPerson(profileId: string): Promise<Person | null | undefined> {
+  const { sessionPerson } = await import("@/lib/auth/current");
+  return sessionPerson(profileId);
+}
+
 export async function ensurePerson(profile: Profile): Promise<Person> {
   const existing = await db().personByProfile(profile.id);
   if (existing) {

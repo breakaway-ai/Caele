@@ -1,13 +1,13 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/current";
 import { homeFor } from "@/lib/service/home";
 import { BalanceFigure } from "@/components/money";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { Empty } from "../page";
 
-export default async function GruposPage() {
-  const profile = await requireProfile();
-  const home = await homeFor(profile);
+export default function GruposPage() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-end justify-between">
@@ -19,6 +19,17 @@ export default async function GruposPage() {
           Nuevo
         </Button>
       </div>
+      <Suspense fallback={<PageSkeleton />}>
+        <GroupList />
+      </Suspense>
+    </div>
+  );
+}
+
+async function GroupList() {
+  const home = await homeFor(await requireProfile());
+  return (
+    <>
       {home.cards.length === 0 ? (
         <Empty art="taco" title="Sin grupos" body="El primero puede ser el depa o el viaje del fin de semana." href="/app/grupos/nuevo" cta="Crear grupo" />
       ) : (
@@ -38,6 +49,6 @@ export default async function GruposPage() {
           ))}
         </ul>
       )}
-    </div>
+    </>
   );
 }

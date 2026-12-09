@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/current";
 import { formatMXN } from "@/lib/domain/money";
 import { debtInContext } from "@/lib/service/payments";
-import { ensurePerson } from "@/lib/service/people";
+import { loadPerson } from "@/lib/service/people";
 import { db } from "@/lib/service/common";
 import { Button } from "@/components/ui/button";
 import { SettleForm } from "./settle-form";
@@ -16,7 +16,7 @@ export default async function SaldarPage({
   const query = await searchParams;
   if (!query.from || !query.to) notFound();
   const profile = await requireProfile();
-  const me = await ensurePerson(profile);
+  const me = await loadPerson(profile);
   const groupId = query.group || null;
   if (groupId && !(await db().memberInGroup(groupId, me.id))) notFound();
   const [debtor, creditor] = await Promise.all([db().person(query.from), db().person(query.to)]);
