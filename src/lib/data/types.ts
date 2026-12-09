@@ -108,6 +108,39 @@ export type Payment = {
   createdAt: string;
 };
 
+export type AdjustmentMode = "proportional" | "even";
+
+export type ReceiptHeader = {
+  expenseId: string;
+  merchant: string | null;
+  taxCents: number;
+  tipCents: number;
+  discountCents: number;
+  adjustmentMode: AdjustmentMode;
+};
+
+export type ReceiptItemRow = {
+  id: string;
+  expenseId: string;
+  position: number;
+  name: string;
+  quantity: number;
+  unitCents: number;
+  lineCents: number;
+};
+
+export type ReceiptAssignmentRow = {
+  itemId: string;
+  personId: string;
+  units: number | null;
+};
+
+export type StoredReceipt = {
+  header: ReceiptHeader;
+  items: ReceiptItemRow[];
+  assignments: ReceiptAssignmentRow[];
+};
+
 export type Activity = {
   id: string;
   groupId: string | null;
@@ -138,6 +171,9 @@ export type Db = {
   payers: Payer[];
   shares: Share[];
   payments: Payment[];
+  receipts: ReceiptHeader[];
+  receiptItems: ReceiptItemRow[];
+  receiptAssignments: ReceiptAssignmentRow[];
   activity: Activity[];
   events: PeyEventRow[];
 };
@@ -183,6 +219,8 @@ export type Repo = {
   insertExpense(expense: Expense, payers: Payer[], shares: Share[], activity: Activity): Promise<void>;
   replaceExpense(expense: Expense, payers: Payer[], shares: Share[], activity: Activity): Promise<void>;
   softDeleteExpense(id: string, activity: Activity): Promise<void>;
+  receiptFor(expenseId: string): Promise<StoredReceipt | null>;
+  replaceReceipt(receipt: StoredReceipt): Promise<void>;
 
   paymentsForGroups(groupIds: string[]): Promise<Payment[]>;
   paymentsLooseFor(personId: string): Promise<Payment[]>;

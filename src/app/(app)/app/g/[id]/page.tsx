@@ -54,7 +54,10 @@ export default async function GroupPage({
       ) : null}
       <div className="flex flex-wrap gap-2">
         <CopyButton value={`${appUrl()}/unirse/${group.inviteToken}`} label="Copiar enlace de invitación" />
-        <Button className="h-11" render={<Link href={`/app/g/${group.id}/gasto`} />}>
+        <Button className="h-11" render={<Link href={`/app/g/${group.id}/ticket`} />}>
+          Escanear ticket
+        </Button>
+        <Button variant="outline" className="h-11" render={<Link href={`/app/g/${group.id}/gasto`} />}>
           Agregar gasto
         </Button>
       </div>

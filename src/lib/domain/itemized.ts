@@ -1,0 +1,142 @@
+export type AdjustmentMode = "proportional" | "even";
+
+export type ItemLine = {
+  id: string;
+  name: string;
+  quantity: number;
+  lineCents: number;
+};
+
+export type ItemAssignment = {
+  itemId: string;
+  personId: string;
+  /** Null splits the line evenly. A number is how many units this person had. */
+  units: number | null;
+};
+
+export type ItemizedInput = {
+  items: ItemLine[];
+  assignments: ItemAssignment[];
+  taxCents: number;
+  tipCents: number;
+  discountCents: number;
+  totalCents: number;
+  mode: AdjustmentMode;
+};
+
+export type PersonSlice = {
+  personId: string;
+  itemsCents: number;
+  taxCents: number;
+  tipCents: number;
+  discountCents: number;
+  differenceCents: number;
+  totalCents: number;
+};
+
+export type ItemizedResult = {
+  itemSumCents: number;
+  assignedCents: number;
+  unassignedCents: number;
+  explainedCents: number;
+  /** total − (items + tax + tip − discount). Zero means the ticket adds up. */
+  differenceCents: number;
+  perPerson: PersonSlice[];
+};
+
+function allocateCents(total: number, weights: { id: string; weight: number }[]): Map<string, number> {
+  const rows = weights.filter((row) => row.weight > 0);
+  const out = new Map<string, number>(weights.map((row) => [row.id, 0]));
+  if (total === 0 || rows.length === 0) return out;
+  const sum = rows.reduce((acc, row) => acc + row.weight, 0);
+  const parts = rows.map((row) => {
+    const exact = (total * row.weight) / sum;
+    const floor = Math.floor(exact);
+    return { id: row.id, floor, frac: exact - floor };
+  });
+  let remainder = total - parts.reduce((acc, row) => acc + row.floor, 0);
+  const order = [...parts].sort((a, b) => b.frac - a.frac || a.id.localeCompare(b.id));
+  const extra = new Map<string, number>();
+  for (const row of order) {
+    if (remainder <= 0) break;
+    extra.set(row.id, 1);
+    remainder -= 1;
+  }
+  for (const row of parts) out.set(row.id, row.floor + (extra.get(row.id) ?? 0));
+  return out;
+}
+
+/** One line, in centavos, across the people who had it. Unclaimed units stay out. */
+export function splitLine(item: ItemLine, assignments: ItemAssignment[]): Map<string, number> {
+  const mine = assignments.filter((row) => row.itemId === item.id && row.personId);
+  if (mine.length === 0 || item.lineCents <= 0) return new Map();
+  const byUnits = mine.some((row) => row.units !== null);
+  if (!byUnits) {
+    return allocateCents(
+      item.lineCents,
+      mine.map((row) => ({ id: row.personId, weight: 1 })),
+    );
+  }
+  const claimed = mine.reduce((acc, row) => acc + Math.max(0, row.units ?? 0), 0);
+  const quantity = Math.max(1, item.quantity);
+  const open = Math.max(0, quantity - claimed);
+  const weights = [
+    ...mine.filter((row) => (row.units ?? 0) > 0).map((row) => ({ id: row.personId, weight: row.units ?? 0 })),
+    ...(open > 0 ? [{ id: "__open", weight: open }] : []),
+  ];
+  const shares = allocateCents(item.lineCents, weights);
+  shares.delete("__open");
+  return shares;
+}
+
+export function settleItemized(input: ItemizedInput): ItemizedResult {
+  const itemSumCents = input.items.reduce((acc, item) => acc + Math.max(0, item.lineCents), 0);
+  const itemsCents = new Map<string, number>();
+  for (const item of input.items) {
+    for (const [personId, cents] of splitLine(item, input.assignments)) {
+      itemsCents.set(personId, (itemsCents.get(personId) ?? 0) + cents);
+    }
+  }
+  const assignedCents = [...itemsCents.values()].reduce((acc, cents) => acc + cents, 0);
+  const unassignedCents = itemSumCents - assignedCents;
+  const taxCents = Math.max(0, input.taxCents);
+  const tipCents = Math.max(0, input.tipCents);
+  const discountCents = Math.max(0, input.discountCents);
+  const explainedCents = itemSumCents + taxCents + tipCents - discountCents;
+  const differenceCents = input.totalCents - explainedCents;
+
+  const people = [...itemsCents.keys()].sort((a, b) => a.localeCompare(b));
+  const weights =
+    input.mode === "even" || people.every((id) => (itemsCents.get(id) ?? 0) === 0)
+      ? people.map((id) => ({ id, weight: 1 }))
+      : people.map((id) => ({ id, weight: itemsCents.get(id) ?? 0 }));
+  const tax = allocateCents(taxCents, weights);
+  const tip = allocateCents(tipCents, weights);
+  const discount = allocateCents(discountCents, weights);
+  const difference = allocateCents(differenceCents, weights);
+
+  const perPerson: PersonSlice[] = people.map((personId) => {
+    const items = itemsCents.get(personId) ?? 0;
+    const taxPart = tax.get(personId) ?? 0;
+    const tipPart = tip.get(personId) ?? 0;
+    const discountPart = discount.get(personId) ?? 0;
+    const differencePart = difference.get(personId) ?? 0;
+    return {
+      personId,
+      itemsCents: items,
+      taxCents: taxPart,
+      tipCents: tipPart,
+      discountCents: discountPart,
+      differenceCents: differencePart,
+      totalCents: items + taxPart + tipPart - discountPart + differencePart,
+    };
+  });
+
+  return { itemSumCents, assignedCents, unassignedCents, explainedCents, differenceCents, perPerson };
+}
+
+/** Tip as a percent of the items, in centavos. */
+export function tipFromPercent(itemSumCents: number, percent: number): number {
+  if (!Number.isFinite(percent) || percent < 0) return 0;
+  return Math.round((Math.max(0, itemSumCents) * percent) / 100);
+}

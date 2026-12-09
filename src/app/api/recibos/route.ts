@@ -16,12 +16,24 @@ export async function POST(request: Request) {
     return Response.json({ error: "La lectura de tickets no está activada. Llena el gasto a mano; la foto sí se guarda." });
   }
   const draft = await readReceipt(new Uint8Array(await file.arrayBuffer()), file.type);
-  if (!draft) return Response.json({ error: "No pude leer el total. Escríbelo tú." });
+  if (!draft) return Response.json({ error: "No pude leer el ticket. Captura los platillos a mano." });
+  const pesos = (cents: number) => (cents / 100).toFixed(2);
   return Response.json({
-    amount: (draft.amountCents / 100).toFixed(2),
+    amount: pesos(draft.totalCents),
     description: draft.description,
+    merchant: draft.merchant,
     category: draft.category,
     spentOn: draft.spentOn,
-    notes: draft.notes,
+    notes: null,
+    total: pesos(draft.totalCents),
+    tax: draft.taxCents ? pesos(draft.taxCents) : "",
+    tip: draft.tipCents ? pesos(draft.tipCents) : "",
+    discount: draft.discountCents ? pesos(draft.discountCents) : "",
+    differenceCents: draft.differenceCents,
+    items: draft.items.map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      line: pesos(item.lineCents),
+    })),
   });
 }
