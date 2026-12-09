@@ -137,3 +137,7 @@ El repo es `breakaway-ai/Caele`. Vercel despliega desde `main` en [caele-gamma.v
 4. `AI_GATEWAY_API_KEY` si quieren que la foto del ticket llene el formulario.
 
 El material para el jurado está en `docs/entrega/`.
+
+## Ilustraciones
+
+Los emojis 3D (bolsa de dinero, moneda, ticket, taco, apretón de manos, confeti y teléfono) son [Fluent Emoji 3D](https://github.com/microsoft/fluentui-emoji) de Microsoft, licencia MIT. Los archivos optimizados en WebP viven en `public/emoji/`, junto con el texto de la licencia. Copyright (c) Microsoft Corporation.

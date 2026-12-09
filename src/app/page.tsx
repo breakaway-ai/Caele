@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Banknote, QrCode, ShieldCheck, Smartphone, Users } from "lucide-react";
+import { Emoji3D } from "@/components/emoji-3d";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -53,7 +54,7 @@ const faqs = [
 
 export default function HomePage() {
   return (
-    <div className="mesh min-h-dvh">
+    <div className="mesh page-enter min-h-dvh">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5">
         <Link href="/" className="text-lg font-semibold tracking-tight">
           Cáele
@@ -89,6 +90,11 @@ export default function HomePage() {
                 Cómo funciona
               </Button>
             </div>
+            <div className="mt-8 flex items-end gap-2" aria-hidden>
+              <Emoji3D name="money-bag" size={112} priority />
+              <Emoji3D name="coin" size={68} delay="0.4s" className="mb-1" priority />
+              <Emoji3D name="handshake" size={92} delay="0.8s" className="mb-1" priority />
+            </div>
           </div>
           <Preview />
         </section>
@@ -105,7 +111,7 @@ export default function HomePage() {
 
         <section id="como" className="mx-auto max-w-6xl px-5 pb-20">
           <h2 className="display text-4xl sm:text-5xl">Tres pasos y quedan a mano.</h2>
-          <ol className="mt-8 grid gap-4 md:grid-cols-3">
+          <ol className="stagger mt-8 grid gap-4 md:grid-cols-3">
             {steps.map((step) => (
               <li key={step.n} className="lift rounded-3xl border bg-card p-6">
                 <p className="text-sm font-medium text-primary">{step.n}</p>
@@ -121,7 +127,7 @@ export default function HomePage() {
           <p className="mt-3 max-w-2xl text-muted-foreground">
             El saldo sin un pago es solo una lista. CoDi cierra la cuenta en la app del banco, al momento, directo a quien debe recibir.
           </p>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2">
+          <ul className="stagger mt-8 grid gap-4 sm:grid-cols-2">
             {reasons.map((item) => (
               <li key={item.title} className="flex gap-4 rounded-3xl border bg-card p-5">
                 <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
@@ -189,7 +195,7 @@ function Preview() {
         </div>
         <div className="rounded-2xl bg-muted p-4">
           <p className="text-xs text-muted-foreground">Debes</p>
-          <p className="mt-1 text-2xl font-semibold text-rose-700 dark:text-rose-300">$808.00</p>
+          <p className="mt-1 text-2xl font-semibold text-owe">$808.00</p>
         </div>
       </div>
       <ul className="mt-3 flex flex-col gap-2">

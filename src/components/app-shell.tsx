@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { House, Users, UserRound, Activity, Wallet, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
+import { MotionCues } from "./motion-cues";
 import { ThemeToggle } from "./theme-toggle";
 
 const items = [
@@ -112,8 +113,11 @@ export function AppShell({
           <ThemeToggle />
         </header>
         <main id="contenido" className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-28 md:px-8 md:pb-10">
-          {children}
+          <div key={pathname} className="page-enter">
+            {children}
+          </div>
         </main>
+        <MotionCues />
       </div>
       <nav
         className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-background/95 px-1 py-1 backdrop-blur md:hidden"

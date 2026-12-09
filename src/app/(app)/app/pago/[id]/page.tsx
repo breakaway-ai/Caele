@@ -4,7 +4,9 @@ import { requireProfile } from "@/lib/auth/current";
 import { formatMXN } from "@/lib/domain/money";
 import { AppError } from "@/lib/service/common";
 import { paymentView } from "@/lib/service/payments";
+import { Emoji3D } from "@/components/emoji-3d";
 import { LiveRefresh } from "@/components/live-refresh";
+import { PaidCelebration } from "@/components/celebrate";
 import { simulateAction } from "@/server/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -70,11 +72,18 @@ export default async function PagoPage({
       ) : null}
       {payment.failure && payment.status !== "paid" ? <p className="text-sm text-muted-foreground">{payment.failure}</p> : null}
       {payment.status === "paid" ? (
-        <p className="rounded-2xl border bg-card px-4 py-4 text-sm">
-          Listo. El saldo ya se actualizó
-          {payment.method === "codi" ? " y el dinero fue a la cuenta de quien lo recibe." : "."}
-        </p>
+        <div className="flex flex-col items-center gap-2 rounded-3xl border bg-card px-6 py-8 text-center">
+          <div className="flex items-end justify-center gap-1" aria-hidden>
+            <Emoji3D name="popper" size={120} priority />
+            <Emoji3D name="coin" size={72} delay="0.35s" className="mb-2" />
+          </div>
+          <p className="text-lg font-semibold">Listo. El saldo ya se actualizó</p>
+          <p className="max-w-sm text-sm text-muted-foreground">
+            {payment.method === "codi" ? "El dinero fue a la cuenta de quien lo recibe." : "Quedó apuntado como pago en efectivo."}
+          </p>
+        </div>
       ) : null}
+      <PaidCelebration id={payment.id} active={payment.status === "paid"} />
       {payment.method === "codi" && payment.qrImage ? (
         <figure className="flex flex-col items-center gap-3 rounded-3xl border bg-white p-6 text-neutral-900">
           {/* The QR is a payment code; the alt text describes the action, not the pixels. */}

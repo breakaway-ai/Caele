@@ -5,6 +5,7 @@ import { homeFor } from "@/lib/service/home";
 import { Money } from "@/components/money";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { AddFriendForm } from "./add-friend-form";
+import { Empty } from "../page";
 
 export default function AmigosPage() {
   return (
@@ -27,9 +28,7 @@ async function FriendList() {
   return (
     <>
       {home.friends.length === 0 ? (
-        <p className="rounded-2xl border border-dashed px-4 py-6 text-sm text-muted-foreground">
-          Todavía no hay nadie. Agrega a una persona o crea un grupo.
-        </p>
+        <Empty art="handshake" title="Todavía no hay amigos" body="Agrega a una persona o crea un grupo. El saldo junta lo de todos lados." href="/app/grupos/nuevo" cta="Crear grupo" />
       ) : (
         <ul className="flex flex-col gap-2">
           {home.friends.map((friend) => (
@@ -39,7 +38,7 @@ async function FriendList() {
                   <span className="block font-medium">{friend.person.displayName}</span>
                   <span className="text-xs text-muted-foreground">{friend.person.email ?? friend.person.phone10 ?? "Sin contacto"}</span>
                 </span>
-                <span className={friend.cents < 0 ? "text-rose-700 dark:text-rose-300" : "text-primary"}>
+                <span className={friend.cents < 0 ? "text-owe" : "text-primary"}>
                   <Money cents={Math.abs(friend.cents)} />
                   <span className="ml-2 text-xs text-muted-foreground">
                     {friend.cents > 0 ? "te debe" : friend.cents < 0 ? "le debes" : "a mano"}

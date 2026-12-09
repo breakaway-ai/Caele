@@ -43,7 +43,7 @@ export default async function GroupPage({
           ← Grupos
         </Link>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{group.name}</h1>
-        <p className={card.yourCents === 0 ? "text-sm text-muted-foreground" : card.yourCents > 0 ? "text-sm text-primary" : "text-sm text-rose-700 dark:text-rose-300"}>
+        <p className={card.yourCents === 0 ? "text-sm text-muted-foreground" : card.yourCents > 0 ? "text-sm text-primary" : "text-sm text-owe"}>
           {card.yourCents > 0 ? `Te deben ${formatMXN(card.yourCents)}` : card.yourCents < 0 ? `Debes ${formatMXN(-card.yourCents)}` : "Estás a mano en este grupo."}
         </p>
       </div>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AuthForm } from "@/components/auth-form";
+import { Emoji3D } from "@/components/emoji-3d";
 import { demoLoginAction } from "@/server/actions";
 import { Button } from "@/components/ui/button";
 import { DEMO_PASSWORD, DEMO_USERS } from "@/lib/data/seed";
@@ -11,10 +12,14 @@ export default async function EntrarPage({
 }) {
   const query = await searchParams;
   return (
-    <main id="contenido" className="mesh mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-12">
+    <main id="contenido" className="mesh page-enter mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-12">
       <Link href="/" className="mb-8 text-lg font-semibold tracking-tight">
         Cáele
       </Link>
+      <div className="mb-4 flex items-end gap-2" aria-hidden>
+        <Emoji3D name="phone" size={88} priority />
+        <Emoji3D name="coin" size={60} delay="0.45s" className="mb-1" priority />
+      </div>
       <h1 className="display text-4xl">Entra</h1>
       <p className="mt-2 mb-6 text-muted-foreground">Con el correo y la contraseña de tu cuenta.</p>
       {query.error ? (
