@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Instrument_Serif } from "next/font/google";
 import { cn } from "cn";
+import { appUrl } from "@/lib/env";
 import "./globals.css";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans" });
@@ -16,6 +17,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(appUrl()),
   title: "Cáele — Cuentas claras, amistades largas",
   description:
     "Parte gastos como en Splitwise y salda con CoDi. El dinero va de tu banco al de tu amigo: Cáele no lo retiene.",

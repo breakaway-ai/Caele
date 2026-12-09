@@ -18,7 +18,7 @@ export default async function EntrarPage({
       </Link>
       <div className="mb-4 flex items-end gap-2" aria-hidden>
         <Emoji3D name="phone" size={88} priority />
-        <Emoji3D name="coin" size={60} delay="0.45s" className="mb-1" />
+        <Emoji3D name="coin" size={60} delay="0.45s" className="mb-1" priority />
       </div>
       <h1 className="display text-4xl">Entra</h1>
       <p className="mt-2 mb-6 text-muted-foreground">Con el correo y la contraseña de tu cuenta.</p>

@@ -56,9 +56,12 @@ export function PaidCelebration({ id, active }: { id: string; active: boolean })
     const key = `caele-paid-${id}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
-    setShow(true);
-    const timer = window.setTimeout(() => setShow(false), 700);
-    return () => window.clearTimeout(timer);
+    const showTimer = window.setTimeout(() => setShow(true), 0);
+    const hideTimer = window.setTimeout(() => setShow(false), 700);
+    return () => {
+      window.clearTimeout(showTimer);
+      window.clearTimeout(hideTimer);
+    };
   }, [active, id]);
   if (!show) return null;
   return <Celebrate label="Pago registrado" art={false} />;

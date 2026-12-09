@@ -92,8 +92,8 @@ export default function HomePage() {
             </div>
             <div className="mt-8 flex items-end gap-2" aria-hidden>
               <Emoji3D name="money-bag" size={112} priority />
-              <Emoji3D name="coin" size={68} delay="0.4s" className="mb-1" />
-              <Emoji3D name="handshake" size={92} delay="0.8s" className="mb-1" />
+              <Emoji3D name="coin" size={68} delay="0.4s" className="mb-1" priority />
+              <Emoji3D name="handshake" size={92} delay="0.8s" className="mb-1" priority />
             </div>
           </div>
           <Preview />

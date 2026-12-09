@@ -58,13 +58,12 @@ export function MotionCues() {
   useEffect(() => {
     const mark = readMark();
     if (!mark) return;
-    if (mark.from === pathname || Date.now() - mark.at > 15000) {
-      if (mark.from === pathname) return;
-      sessionStorage.removeItem(KEY);
-      return;
-    }
+    if (mark.from === pathname) return;
     sessionStorage.removeItem(KEY);
-    setBurst(mark.label);
+    if (Date.now() - mark.at > 15000) return;
+    const label = mark.label;
+    const timer = window.setTimeout(() => setBurst(label), 0);
+    return () => window.clearTimeout(timer);
   }, [pathname]);
 
   useEffect(() => {
