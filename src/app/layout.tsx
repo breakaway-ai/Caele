@@ -31,7 +31,7 @@ export const metadata: Metadata = {
         url: "/og.png",
         width: 1200,
         height: 630,
-        alt: "Cáele: una mano abierta recibe una moneda, y el lema Pon tu parte, cobra la tuya.",
+        alt: "Cáele: una palma abierta recibe una moneda con la c, y el lema Pon tu parte, cobra la tuya.",
       },
     ],
   },
