@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Check } from "lucide-react";
 import { requireProfile } from "@/lib/auth/current";
 import { formatMXN } from "@/lib/domain/money";
 import { AppError } from "@/lib/service/common";
 import { paymentView } from "@/lib/service/payments";
-import { Emoji3D } from "@/components/emoji-3d";
 import { LiveRefresh } from "@/components/live-refresh";
 import { PaidCelebration } from "@/components/celebrate";
 import { simulateAction } from "@/server/actions";
@@ -73,11 +73,10 @@ export default async function PagoPage({
       {payment.failure && payment.status !== "paid" ? <p className="text-sm text-muted-foreground">{payment.failure}</p> : null}
       {payment.status === "paid" ? (
         <div className="flex flex-col items-center gap-2 rounded-3xl border bg-card px-6 py-8 text-center">
-          <div className="flex items-end justify-center gap-1" aria-hidden>
-            <Emoji3D name="popper" size={120} priority />
-            <Emoji3D name="coin" size={72} delay="0.35s" className="mb-2" />
-          </div>
-          <p className="text-lg font-semibold">Listo. El saldo ya se actualizó</p>
+          <span className="grid size-14 place-items-center rounded-full bg-primary text-primary-foreground">
+            <Check className="size-7" strokeWidth={2.75} />
+          </span>
+          <p className="text-lg font-semibold">¡Saldado!</p>
           <p className="max-w-sm text-sm text-muted-foreground">
             {payment.method === "codi" ? "El dinero fue a la cuenta de quien lo recibe." : "Quedó apuntado como pago en efectivo."}
           </p>

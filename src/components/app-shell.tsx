@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { House, Users, UserRound, Activity, Wallet, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
+import { Wordmark } from "./brand-mark";
 import { MotionCues } from "./motion-cues";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -78,9 +79,7 @@ export function AppShell({
   return (
     <div className="min-h-dvh bg-background md:grid md:grid-cols-[15.5rem_1fr]">
       <aside className="hidden border-r bg-card/70 md:flex md:flex-col md:px-3 md:py-5">
-        <Link href="/app" prefetch="auto" className="px-3 text-lg font-semibold tracking-tight">
-          Cáele
-        </Link>
+        <Wordmark href="/app" prefetch="auto" className="px-2" />
         <p className="px-3 pb-6 text-xs text-muted-foreground">Cuentas claras</p>
         <nav className="flex flex-1 flex-col gap-1" aria-label="Principal">
           {items.map((item) => {
@@ -105,11 +104,9 @@ export function AppShell({
         <p className="px-3 text-sm text-muted-foreground">{asideName}</p>
       </aside>
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-background/85 px-4 py-3 backdrop-blur md:px-8">
-          <Link href="/app" prefetch="auto" className="font-semibold tracking-tight md:hidden">
-            Cáele
-          </Link>
-          <p className="hidden text-sm text-muted-foreground md:block">{greeting}</p>
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b bg-background/85 px-4 py-3 backdrop-blur md:px-8">
+          <Wordmark href="/app" prefetch="auto" size="sm" className="md:hidden" />
+          <p className="hidden truncate text-sm text-muted-foreground md:block">{greeting}</p>
           <ThemeToggle />
         </header>
         <main id="contenido" className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-28 md:px-8 md:pb-10">
