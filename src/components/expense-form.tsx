@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useActionState } from "react";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { CATEGORIES } from "@/lib/domain/categories";
 import type { SplitMode } from "@/lib/domain/split";
@@ -113,8 +114,13 @@ export function ExpenseForm({
       <div className="rounded-2xl border border-dashed bg-card p-4">
         <Label htmlFor="receipt">Foto del ticket</Label>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">
-          Si la lectura con IA está activa, llena el monto y la descripción. Si no, la foto se guarda con el gasto.
+          Si la lectura con IA está activa, llena el monto y la descripción. Para partir cada platillo, usa escanear ticket.
         </p>
+        {groupId ? (
+          <Link href={`/app/g/${groupId}/ticket`} className="mb-3 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline">
+            Dividir por platillo
+          </Link>
+        ) : null}
         <Input
           id="receipt"
           name="receipt"

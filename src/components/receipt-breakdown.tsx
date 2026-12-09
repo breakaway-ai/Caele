@@ -1,0 +1,53 @@
+import { formatMXN } from "@/lib/domain/money";
+import type { StoredReceipt } from "@/lib/data/types";
+
+export function ReceiptBreakdown({
+  receipt,
+  people,
+  imageHref,
+}: {
+  receipt: StoredReceipt;
+  people: { id: string; name: string }[];
+  imageHref: string | null;
+}) {
+  const nameOf = (id: string) => people.find((person) => person.id === id)?.name ?? "Alguien";
+  return (
+    <section className="flex flex-col gap-3 rounded-3xl border bg-card p-4">
+      <div>
+        <h2 className="font-semibold">{receipt.header.merchant ?? "Ticket"}</h2>
+        <p className="text-sm text-muted-foreground">
+          IVA {formatMXN(receipt.header.taxCents)} · propina {formatMXN(receipt.header.tipCents)}
+          {receipt.header.discountCents ? ` · descuento ${formatMXN(receipt.header.discountCents)}` : ""} ·{" "}
+          {receipt.header.adjustmentMode === "even" ? "ajustes en partes iguales" : "ajustes según lo pedido"}
+        </p>
+      </div>
+      {imageHref ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={imageHref} alt={`Foto del ticket de ${receipt.header.merchant ?? "este gasto"}`} className="max-h-80 w-full rounded-2xl object-contain bg-white" />
+      ) : null}
+      <ul className="flex flex-col gap-2">
+        {receipt.items.map((item) => {
+          const who = receipt.assignments.filter((row) => row.itemId === item.id);
+          return (
+            <li key={item.id} className="flex items-start justify-between gap-3 text-sm">
+              <span>
+                <span className="font-medium">
+                  {item.quantity > 1 ? `${item.quantity} × ` : ""}
+                  {item.name}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {who.length === 0
+                    ? "Sin asignar"
+                    : who
+                        .map((row) => (row.units ? `${nameOf(row.personId)} (${row.units})` : nameOf(row.personId).split(" ")[0]))
+                        .join(", ")}
+                </span>
+              </span>
+              <span className="tabular-nums">{formatMXN(item.lineCents)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
