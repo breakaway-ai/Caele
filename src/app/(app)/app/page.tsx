@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/current";
 import { homeFor } from "@/lib/service/home";
+import { Emoji3D, type EmojiName } from "@/components/emoji-3d";
 import { BalanceFigure, Money } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { formatWhen } from "@/lib/domain/time";
@@ -31,7 +32,7 @@ export default async function DashboardPage() {
           </Button>
         </div>
         {home.cards.length === 0 ? (
-          <Empty title="Todavía no hay grupos" body="Crea uno e invita con un enlace. Los gastos viven ahí." href="/app/grupos/nuevo" cta="Crear grupo" />
+          <Empty art="taco" title="Todavía no hay grupos" body="Crea uno e invita con un enlace. Los gastos viven ahí." href="/app/grupos/nuevo" cta="Crear grupo" />
         ) : (
           <ul className="flex flex-col gap-2">
             {home.cards.map((card) => (
@@ -57,14 +58,14 @@ export default async function DashboardPage() {
           </Button>
         </div>
         {home.friends.length === 0 ? (
-          <Empty title="Agrega a alguien" body="Con nombre y correo o celular, aunque todavía no tenga cuenta." href="/app/amigos" cta="Agregar" />
+          <Empty art="handshake" title="Agrega a alguien" body="Con nombre y correo o celular, aunque todavía no tenga cuenta." href="/app/amigos" cta="Agregar" />
         ) : (
           <ul className="flex flex-col gap-2">
             {home.friends.slice(0, 5).map((friend) => (
               <li key={friend.person.id}>
                 <Link href={`/app/amigos/${friend.person.id}`} className="flex items-center justify-between rounded-2xl border bg-card px-4 py-3">
                   <span className="font-medium">{friend.person.displayName}</span>
-                  <span className={friend.cents < 0 ? "text-rose-700 dark:text-rose-300" : "text-primary"}>
+                  <span className={friend.cents < 0 ? "text-owe" : "text-primary"}>
                     <Money cents={Math.abs(friend.cents)} />
                     <span className="ml-2 text-xs text-muted-foreground">{friend.cents > 0 ? "te debe" : friend.cents < 0 ? "le debes" : "a mano"}</span>
                   </span>
@@ -83,10 +84,11 @@ export default async function DashboardPage() {
   );
 }
 
-export function Empty({ title, body, href, cta }: { title: string; body: string; href: string; cta: string }) {
+export function Empty({ title, body, href, cta, art = "receipt" }: { title: string; body: string; href: string; cta: string; art?: EmojiName }) {
   return (
     <div className="rounded-2xl border border-dashed bg-card px-5 py-8 text-center">
-      <p className="font-medium">{title}</p>
+      <Emoji3D name={art} size={96} alt="" className="mx-auto" />
+      <p className="mt-3 font-medium">{title}</p>
       <p className="mt-1 text-sm text-muted-foreground">{body}</p>
       <Button className="mt-4 h-11" render={<Link href={href} />}>
         {cta}
@@ -96,7 +98,14 @@ export function Empty({ title, body, href, cta }: { title: string; body: string;
 }
 
 export function ActivityList({ items }: { items: { id: string; summary: string; createdAt: string }[] }) {
-  if (items.length === 0) return <p className="text-sm text-muted-foreground">Cuando haya gastos o pagos, aparecen aquí.</p>;
+  if (items.length === 0) {
+    return (
+      <div className="rounded-2xl border border-dashed bg-card px-5 py-8 text-center">
+        <Emoji3D name="receipt" size={88} alt="" className="mx-auto" />
+        <p className="mt-3 text-sm text-muted-foreground">Cuando haya gastos o pagos, aparecen aquí.</p>
+      </div>
+    );
+  }
   return (
     <ul className="flex flex-col gap-2">
       {items.map((item) => (

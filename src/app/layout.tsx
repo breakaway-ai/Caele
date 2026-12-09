@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Instrument_Serif } from "next/font/google";
 import { cn } from "cn";
 import "./globals.css";
@@ -7,6 +7,13 @@ const sans = Geist({ subsets: ["latin"], variable: "--font-sans" });
 const display = Instrument_Serif({ subsets: ["latin"], weight: "400", variable: "--font-display" });
 
 const themeScript = `try{var t=localStorage.getItem("caele-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#007247" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1918" },
+  ],
+};
 
 export const metadata: Metadata = {
   title: "Cáele — Cuentas claras, amistades largas",

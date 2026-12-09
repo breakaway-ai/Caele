@@ -20,7 +20,7 @@ export default async function GruposPage() {
         </Button>
       </div>
       {home.cards.length === 0 ? (
-        <Empty title="Sin grupos" body="El primero puede ser el depa o el viaje del fin de semana." href="/app/grupos/nuevo" cta="Crear grupo" />
+        <Empty art="taco" title="Sin grupos" body="El primero puede ser el depa o el viaje del fin de semana." href="/app/grupos/nuevo" cta="Crear grupo" />
       ) : (
         <ul className="flex flex-col gap-2">
           {home.cards.map((card) => (

@@ -411,7 +411,7 @@ export function ItemizedTicket({
           <p className="text-sm text-muted-foreground">Los platillos, el IVA, la propina y los descuentos cuadran con el total.</p>
         )}
         {model.unassignedCents > 0 ? (
-          <p className="text-sm text-rose-700 dark:text-rose-300">Faltan {formatMXN(model.unassignedCents)} por asignar.</p>
+          <p className="text-sm text-owe">Faltan {formatMXN(model.unassignedCents)} por asignar.</p>
         ) : null}
       </section>
 

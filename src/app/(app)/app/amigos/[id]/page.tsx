@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/current";
 import { formatMXN } from "@/lib/domain/money";
 import { homeFor } from "@/lib/service/home";
+import { BalanceFigure } from "@/components/money";
 import { Button } from "@/components/ui/button";
 
 export default async function AmigoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -23,8 +24,7 @@ export default async function AmigoPage({ params }: { params: Promise<{ id: stri
         <p className="text-sm text-muted-foreground">{person.email ?? person.phone10 ?? "Sin correo ni celular"}</p>
       </div>
       <div className="rounded-2xl border bg-card p-5">
-        <p className="text-sm text-muted-foreground">{cents > 0 ? "Te debe" : cents < 0 ? "Le debes" : "Están a mano"}</p>
-        <p className="text-3xl font-semibold tabular-nums">{formatMXN(Math.abs(cents))}</p>
+        <BalanceFigure cents={cents} label={cents > 0 ? "Te debe" : cents < 0 ? "Le debes" : "Están a mano"} />
       </div>
       <ul className="flex flex-col gap-2">
         {(friend?.lines ?? []).map((line, index) => {
