@@ -2,6 +2,7 @@ import { peyMode } from "@/lib/env";
 import { simulatePayment } from "@/lib/service/payments";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 /** Mock-only. Signs a pey webhook for a payment and runs the real handler. */
 export async function POST(request: Request) {

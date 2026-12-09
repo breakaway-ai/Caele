@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 import { currentProfile } from "@/lib/auth/current";
 import { db } from "@/lib/service/common";
 import { joinByInvite } from "@/lib/service/groups";
 import { Button } from "@/components/ui/button";
 
+export const dynamic = "force-dynamic";
+
 export default async function UnirsePage({ params }: { params: Promise<{ token: string }> }) {
+  await connection();
   const { token } = await params;
   const group = await db().groupByInvite(token);
   if (!group) notFound();

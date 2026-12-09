@@ -61,12 +61,25 @@ export function requirePeyWebhookSecret(): string {
   throw new Error("Falta PEY_WEBHOOK_SECRET.");
 }
 
-export function requireSupabase() {
+/** Public project URL and anon key. Enough to read the session. */
+export function requireSupabaseAuth() {
   const url = present("NEXT_PUBLIC_SUPABASE_URL");
   const anonKey = present("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+  if (!url || !anonKey) {
+    throw new Error("Faltan NEXT_PUBLIC_SUPABASE_URL o NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+  }
+  return { url, anonKey };
+}
+
+/**
+ * Service role, for server writes. Call this only while handling a request:
+ * Preview builds do not have the key, and reading it during prerender fails the build.
+ */
+export function requireSupabase() {
+  const { url, anonKey } = requireSupabaseAuth();
   const serviceRoleKey = present("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !anonKey || !serviceRoleKey) {
-    throw new Error("Faltan NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY o SUPABASE_SERVICE_ROLE_KEY.");
+  if (!serviceRoleKey) {
+    throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY. El servidor la necesita para leer y escribir los datos.");
   }
   return { url, anonKey, serviceRoleKey };
 }

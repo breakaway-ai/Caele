@@ -3,6 +3,7 @@ import { aiModel } from "@/lib/env";
 import { readReceipt } from "@/lib/ai/receipt";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   const profile = await currentProfile();
