@@ -21,13 +21,13 @@ const bits = [
 
 export function Celebrate({ label, art = true }: { label: string; art?: boolean }) {
   return (
-    <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden" role="status">
-      <span className="sr-only">{label}</span>
-      <div className="absolute top-24 left-1/2 grid -translate-x-1/2 place-items-center">
-        {art ? <Emoji3D name="popper" size={88} alt="" className="mb-2" /> : null}
-        <span className="celebrate-badge relative grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg">
-          <Check className="size-7" strokeWidth={2.75} />
+    <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center md:bottom-8 md:left-[15.5rem]" role="status">
+      <div className="relative flex items-center gap-2 rounded-full border bg-card py-1.5 pr-4 pl-1.5 shadow-lg">
+        {art ? <Emoji3D name="popper" size={40} alt="" float={false} /> : null}
+        <span className="celebrate-badge relative grid size-9 place-items-center rounded-full bg-primary text-primary-foreground">
+          <Check className="size-5" strokeWidth={2.75} />
         </span>
+        <span className="text-sm font-semibold">{label}</span>
         <span className="celebrate-bits absolute top-1/2 left-1/2" aria-hidden>
           {bits.map((bit) => (
             <span
