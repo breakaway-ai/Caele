@@ -18,9 +18,29 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl()),
-  title: "Cáele — Cuentas claras, amistades largas",
-  description:
-    "Parte gastos como en Splitwise y salda con CoDi. El dinero va de tu banco al de tu amigo: Cáele no lo retiene.",
+  title: "Cáele — Pon tu parte, cobra la tuya",
+  description: "Parte la cuenta con tus amigos y cobra con CoDi, directo a tu banco. Sin comisiones y sin una wallet.",
+  applicationName: "Cáele",
+  openGraph: {
+    title: "Cáele — Pon tu parte, cobra la tuya",
+    description: "Parte la cuenta con tus amigos y cobra con CoDi, directo a tu banco.",
+    locale: "es_MX",
+    type: "website",
+    images: [
+      {
+        url: "/og.png",
+        width: 1200,
+        height: 630,
+        alt: "Cáele: ícono de la moneda partida y el lema Pon tu parte, cobra la tuya.",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Cáele — Pon tu parte, cobra la tuya",
+    description: "Parte la cuenta con tus amigos y cobra con CoDi, directo a tu banco.",
+    images: ["/og.png"],
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -32,7 +32,7 @@ export function MotionCues() {
       const label = submitter?.textContent?.toLowerCase() ?? "";
       let message: string | null = null;
       if (label.includes("guardar")) message = "Gasto guardado";
-      else if (label.includes("efectivo")) message = "Pago registrado";
+      else if (label.includes("efectivo")) message = "¡Saldado!";
       if (!message) return;
       const mark: Mark = { at: Date.now(), from: location.pathname, label: message };
       sessionStorage.setItem(KEY, JSON.stringify(mark));
@@ -68,7 +68,7 @@ export function MotionCues() {
 
   useEffect(() => {
     if (!burst) return;
-    const timer = window.setTimeout(() => setBurst(null), 700);
+    const timer = window.setTimeout(() => setBurst(null), 2300);
     return () => window.clearTimeout(timer);
   }, [burst]);
 

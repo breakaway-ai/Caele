@@ -42,7 +42,13 @@
   --color-owe: var(--owe);
   --color-mango: var(--mango);
   --color-mango-foreground: var(--mango-foreground);
+  --color-mango-paint: #ed9e2f;
   --color-mint: var(--mint);
+  --color-papel: #fbfaf4;
+  --color-tinta: #0d2d25;
+  --color-esmeralda: #007247;
+  --color-coral: #a93622;
+  --color-crema: #f6f1e4;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -259,26 +265,6 @@
     background-repeat: no-repeat;
   }
 
-  .celebrate-badge {
-    animation: celebrate-pop 260ms var(--ease-out) both;
-  }
-  .celebrate-badge::after {
-    content: "";
-    position: absolute;
-    inset: -6px;
-    border-radius: inherit;
-    border: 3px solid var(--mango);
-    animation: celebrate-ring 340ms var(--ease-out) both;
-  }
-  .celebrate-bit {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 8px;
-    height: 8px;
-    animation: confetti 340ms var(--ease-out) both;
-  }
-
   [role="listbox"] {
     animation: menu-in 180ms var(--ease-out) both;
   }
@@ -314,21 +300,18 @@
   to { background-position: -120% 0; }
 }
 
-@keyframes celebrate-pop {
-  from { opacity: 0; transform: scale(0.72); }
-  to { opacity: 1; transform: scale(1); }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rise-in {
+      animation: rise-fade 0.9s linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 32%;
+    }
+  }
 }
 
-@keyframes celebrate-ring {
-  from { opacity: 0.85; transform: scale(0.85); }
-  to { opacity: 0; transform: scale(1.4); }
-}
-
-@keyframes confetti {
-  0% { opacity: 0; transform: translate(0, 0) scale(0.4) rotate(0deg); }
-  18% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1) rotate(var(--rot)); }
-}
+.phone-still { display: none; }
+.celebrate-fallback { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -336,5 +319,7 @@
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
-  .celebrate-bits { display: none; }
+  .phone-live { display: none !important; }
+  .phone-still { display: block !important; }
+  .celebrate-fallback { display: flex; }
 }

@@ -1,225 +1,206 @@
 import Link from "next/link";
-import { ArrowRight, Banknote, QrCode, ShieldCheck, Smartphone, Users } from "lucide-react";
-import { Emoji3D } from "@/components/emoji-3d";
+import { ArrowRight } from "lucide-react";
+import { Wordmark } from "@/components/brand-mark";
+import { Emoji3D, type EmojiName } from "@/components/emoji-3d";
+import { LandingPhone } from "@/components/landing-phone";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-const steps = [
+const steps: { n: string; title: string; body: string; emoji: EmojiName; className: string }[] = [
   {
     n: "01",
-    title: "Apunten el gasto",
-    body: "Quién pagó, cuánto, entre quiénes. Igual, montos, porcentajes o partes. Una foto del ticket puede llenar el formulario.",
+    title: "Crea un grupo",
+    body: "Roomies, el viaje o la cena. Invitas con un enlace y cada quien entra cuando pueda.",
+    emoji: "house",
+    className: "bg-esmeralda text-crema",
   },
   {
     n: "02",
-    title: "Vean quién le debe a quién",
-    body: "Por grupo, por amigo y en total. Si quieren menos transferencias, simplifiquen las deudas del grupo.",
+    title: "Agrega gastos o escanea el ticket",
+    body: "El monto a mano, o la foto: platillo por platillo, con quien se lo comió.",
+    emoji: "receipt",
+    className: "bg-mango-paint text-tinta",
   },
   {
     n: "03",
-    title: "Salden con CoDi",
-    body: "Quien debe toca Pagar con CoDi. Le llega el cobro a su app de banco y, si no, el QR. El dinero cae en la CLABE de su amigo.",
+    title: "Salda con CoDi directo a tu banco",
+    body: "Un toque y el cobro llega a la app del banco. El dinero cae en la CLABE de tu amigo.",
+    emoji: "phone",
+    className: "bg-coral text-crema",
   },
 ];
 
-const reasons = [
-  { icon: Banknote, title: "Sin comisión", body: "CoDi es el cobro digital de Banxico. De banco a banco, sin que una app se quede un porcentaje." },
-  { icon: Smartphone, title: "En segundos", body: "La notificación abre el pago en la app del banco. El QR está ahí por si el push no llega." },
-  { icon: ShieldCheck, title: "Cáele no guarda el dinero", body: "Cada persona registra su CLABE. Cada cobro lleva esa cuenta. Nosotros no somos una alcancía." },
-  { icon: Users, title: "También en efectivo", body: "Si ya se pagaron por fuera, se registra y los saldos se mueven. Igual que apuntarlo en la libreta." },
-];
-
-const faqs = [
+const cases: { title: string; body: string; emoji: EmojiName; className: string }[] = [
   {
-    q: "¿Qué significa Cáele?",
-    a: "Es la forma mexicana de decir «ánimo, pon tu parte». La app es ese empujón: la cuenta ya está clara y saldarla toma un toque.",
+    title: "Roomies",
+    body: "La renta, el súper y el gas. El mes cierra sin la hoja de cálculo.",
+    emoji: "house",
+    className: "bg-esmeralda text-crema",
   },
   {
-    q: "¿El dinero pasa por Cáele?",
-    a: "No. Registras tu CLABE, pey la da de alta y cada cobro se deposita ahí. Si tu cuenta aún no está activa, el cobro no sale.",
+    title: "Viajes",
+    body: "Oaxaca, la gasolina, el hostal. Cada quien ve su parte antes de volver.",
+    emoji: "airplane",
+    className: "bg-mango-paint text-tinta",
   },
   {
-    q: "¿Cuánto tarda en activarse la CLABE?",
-    a: "Banxico puede tardar hasta 5 días hábiles. En la cuenta ves si está pendiente, activa o con error. Mientras tanto puedes apuntar gastos y registrar pagos en efectivo.",
+    title: "La peda del viernes",
+    body: "Los tacos y las chelas. Quien pagó cobra sin perseguir el chat.",
+    emoji: "taco",
+    className: "bg-coral text-crema",
   },
   {
-    q: "¿Y si alguien no tiene cuenta en Cáele?",
-    a: "Lo agregas con nombre y correo o celular. Le compartes el enlace del grupo y, cuando se registra, reclama su lugar y ve lo que le toca.",
-  },
-  {
-    q: "¿Puedo pagar solo una parte?",
-    a: "Sí. Al saldar eliges el monto, hasta el total de esa deuda. El resto se queda visible.",
+    title: "La tanda",
+    body: "La ronda queda apuntada. Cuando toca, CoDi hace el resto.",
+    emoji: "handshake",
+    className: "bg-tinta text-crema",
   },
 ];
 
 export default function HomePage() {
   return (
-    <div className="mesh page-enter min-h-dvh">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5">
-        <Link href="/" className="text-lg font-semibold tracking-tight">
-          Cáele
-        </Link>
-        <nav className="flex items-center gap-2" aria-label="Sitio">
-          <ThemeToggle />
-          <Button variant="ghost" render={<Link href="/entrar" />}>
-            Entrar
-          </Button>
-          <Button className="h-11" render={<Link href="/registro" />}>
-            Crear cuenta
-          </Button>
-        </nav>
+    <div className="min-h-dvh bg-papel text-tinta dark:bg-[#0c1917] dark:text-papel">
+      <header className="sticky top-0 z-30 border-b border-tinta/10 bg-papel/85 backdrop-blur-md dark:border-white/10 dark:bg-[#0c1917]/85">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <Wordmark size="md" className="min-w-0" />
+          <nav className="flex items-center gap-1 sm:gap-2" aria-label="Sitio">
+            <ThemeToggle />
+            <Button variant="ghost" className="px-2 sm:px-3" render={<Link href="/entrar" />}>
+              Entrar
+            </Button>
+            <Button className="h-10 px-3 sm:h-11 sm:px-4" render={<Link href="/registro" />}>
+              <span className="sm:hidden">Empezar</span>
+              <span className="hidden sm:inline">Crear cuenta</span>
+            </Button>
+          </nav>
+        </div>
       </header>
 
       <main id="contenido">
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-8 pb-20 lg:grid-cols-[1.05fr_0.95fr] lg:pt-16">
+        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-8 pb-16 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-6 lg:pt-16 lg:pb-24">
           <div>
-            <p className="mb-4 inline-flex rounded-full border bg-card px-3 py-1 text-sm font-medium text-primary">
+            <p className="inline-flex rounded-full bg-esmeralda/10 px-3 py-1 text-sm font-semibold text-esmeralda">
               Gastos compartidos · se saldan con CoDi
             </p>
-            <h1 className="display text-5xl text-foreground sm:text-6xl lg:text-7xl">
-              Cuentas claras, amistades largas.
+            <h1 className="mt-5 text-[2.7rem] leading-[0.92] font-semibold tracking-[-0.045em] text-balance sm:text-7xl lg:text-8xl">
+              Pon tu parte.
+              <span className="mt-1 block text-esmeralda">Cobra la tuya.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-lg text-muted-foreground">
-              Cáele es partir la cuenta con tus amigos y cobrar tu parte sin perseguir transferencias. El saldo se ve aquí. El dinero va de su banco al tuyo.
+            <p className="mt-5 max-w-md text-lg text-tinta/75 dark:text-papel/75">
+              Cáele parte la cena, la renta o el viaje y manda el cobro directo a tu banco. Sin comisiones y sin una wallet de por medio.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Button className="h-11 px-5" render={<Link href="/registro" />}>
+              <Button className="h-12 px-5 text-base" render={<Link href="/registro" />}>
                 Empieza gratis <ArrowRight />
               </Button>
-              <Button variant="outline" className="h-11" render={<Link href="#como" />}>
+              <Button variant="outline" className="h-12 bg-transparent px-5 text-base dark:bg-transparent" render={<Link href="#como" />}>
                 Cómo funciona
               </Button>
             </div>
-            <div className="mt-8 flex items-end gap-2" aria-hidden>
-              <Emoji3D name="money-bag" size={112} priority />
-              <Emoji3D name="coin" size={68} delay="0.4s" className="mb-1" priority />
-              <Emoji3D name="handshake" size={92} delay="0.8s" className="mb-1" priority />
+          </div>
+
+          <div className="relative pt-12 lg:pt-8">
+            <div className="relative rounded-[2rem] bg-esmeralda px-3 pt-8 pb-6 sm:px-8 sm:pt-10">
+              <Emoji3D name="money-bag" size={132} priority className="absolute -top-10 right-1 z-20 sm:-top-12 sm:right-4 sm:size-40" />
+              <Emoji3D name="coin" size={84} delay="0.35s" className="absolute -bottom-5 -left-2 z-20 sm:left-1" />
+              <div className="relative z-10">
+                <LandingPhone />
+              </div>
             </div>
           </div>
-          <Preview />
         </section>
 
-        <section className="mx-auto max-w-6xl px-5 pb-20" id="significa">
-          <div className="rounded-3xl border bg-card px-6 py-10 sm:px-10">
-            <p className="text-sm font-medium tracking-wide text-primary uppercase">La palabra</p>
-            <h2 className="display mt-3 text-4xl sm:text-5xl">Cáele es «ánimo, pon tu parte».</h2>
-            <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
-              En México se lo dices a alguien para que se sume: al viaje, a la cena, a la renta. La app hace esa parte concreta. Nadie tiene que pedir la CLABE en el chat ni revisar si ya cayó.
-            </p>
-          </div>
-        </section>
-
-        <section id="como" className="mx-auto max-w-6xl px-5 pb-20">
-          <h2 className="display text-4xl sm:text-5xl">Tres pasos y quedan a mano.</h2>
-          <ol className="stagger mt-8 grid gap-4 md:grid-cols-3">
+        <section id="como" className="rise-in scroll-mt-24 mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+          <h2 className="max-w-xl text-4xl font-semibold tracking-tight text-balance sm:text-6xl">Tres pasos y quedan a mano.</h2>
+          <ol className="mt-8 grid gap-4 lg:grid-cols-3">
             {steps.map((step) => (
-              <li key={step.n} className="lift rounded-3xl border bg-card p-6">
-                <p className="text-sm font-medium text-primary">{step.n}</p>
-                <h3 className="mt-3 text-xl font-semibold">{step.title}</h3>
-                <p className="mt-2 text-muted-foreground">{step.body}</p>
+              <li key={step.n} className={`relative min-h-80 overflow-hidden rounded-[2rem] p-6 sm:p-7 ${step.className}`}>
+                <div className="relative z-10 max-w-[15rem] pb-16">
+                  <p className="text-sm font-bold tracking-wide opacity-80">{step.n}</p>
+                  <h3 className="mt-6 text-3xl font-semibold tracking-tight text-balance">{step.title}</h3>
+                  <p className="mt-3 text-base opacity-90">{step.body}</p>
+                </div>
+                <Emoji3D name={step.emoji} size={112} float={false} className="absolute -right-2 -bottom-2" />
               </li>
             ))}
           </ol>
         </section>
 
-        <section id="codi" className="mx-auto max-w-6xl px-5 pb-20">
-          <h2 className="display text-4xl sm:text-5xl">Por qué CoDi</h2>
-          <p className="mt-3 max-w-2xl text-muted-foreground">
-            El saldo sin un pago es solo una lista. CoDi cierra la cuenta en la app del banco, al momento, directo a quien debe recibir.
-          </p>
-          <ul className="stagger mt-8 grid gap-4 sm:grid-cols-2">
-            {reasons.map((item) => (
-              <li key={item.title} className="flex gap-4 rounded-3xl border bg-card p-5">
-                <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
-                  <item.icon className="size-5" />
-                </span>
-                <span>
-                  <h3 className="font-semibold">{item.title}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{item.body}</p>
-                </span>
+        <section className="rise-in mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+          <h2 className="max-w-2xl text-4xl font-semibold tracking-tight text-balance sm:text-6xl">La cuenta, como se vive.</h2>
+          <div className="mt-8 grid gap-4 lg:grid-cols-2">
+            <article className="relative min-h-80 overflow-hidden rounded-[2rem] bg-tinta p-7 text-crema sm:p-9 lg:row-span-2">
+              <p className="text-sm font-bold tracking-wide text-mango-paint">Ticket partido</p>
+              <h3 className="mt-4 max-w-sm text-4xl font-semibold tracking-tight text-balance">Cada platillo con su persona.</h3>
+              <p className="mt-4 max-w-sm text-lg text-crema/80">
+                La foto propone los renglones. Tú confirmas quién se comió qué, la propina y el IVA. Nada de “lo partimos en cuatro” cuando alguien no pidió chela.
+              </p>
+              <Emoji3D name="receipt" size={168} className="absolute -right-4 -bottom-6" />
+            </article>
+            <article className="relative overflow-hidden rounded-[2rem] bg-crema p-7 text-tinta dark:bg-[#16332c] dark:text-crema">
+              <Emoji3D name="coin" size={92} float={false} className="absolute -top-2 right-2" />
+              <h3 className="max-w-[14rem] text-2xl font-semibold tracking-tight">Saldos en tiempo real</h3>
+              <p className="mt-2 max-w-sm text-tinta/75 dark:text-crema/75">
+                Lo que te deben y lo que debes, por grupo y por amigo. Se mueve en cuanto alguien apunta un gasto o un pago.
+              </p>
+            </article>
+            <article className="relative overflow-hidden rounded-[2rem] bg-esmeralda p-7 text-crema">
+              <h3 className="max-w-sm text-2xl font-semibold tracking-tight">CoDi. Cero comisión. Sin wallet.</h3>
+              <p className="mt-2 max-w-sm text-crema/85">
+                El cobro sale de la app del banco y entra a la CLABE de quien debe recibirlo. Cáele no retiene el dinero.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section className="rise-in bg-mango-paint text-tinta">
+          <div className="mx-auto grid max-w-6xl items-end gap-6 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[auto_1fr]">
+            <p className="text-7xl leading-none font-semibold tracking-[-0.05em] sm:text-9xl">cáele</p>
+            <div className="max-w-xl pb-2">
+              <p className="text-sm font-bold tracking-[0.16em] uppercase">Qué significa</p>
+              <p className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Ánimo, pon tu parte.</p>
+              <p className="mt-3 text-lg">
+                Se lo dices al amigo que todavía no transfiere. La app se lo dice con un botón, y el dinero sale de su banco.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="rise-in mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+          <h2 className="max-w-xl text-4xl font-semibold tracking-tight text-balance sm:text-6xl">Para la cuenta que sí se arma.</h2>
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2">
+            {cases.map((item) => (
+              <li key={item.title} className={`relative min-h-56 overflow-hidden rounded-[2rem] p-7 ${item.className}`}>
+                <div className="relative z-10 max-w-[16rem] pb-10">
+                  <h3 className="text-3xl font-semibold tracking-tight">{item.title}</h3>
+                  <p className="mt-2 text-base opacity-90">{item.body}</p>
+                </div>
+                <Emoji3D name={item.emoji} size={112} float={false} className="absolute -right-2 -bottom-2" />
               </li>
             ))}
           </ul>
         </section>
 
-        <section id="faq" className="mx-auto max-w-3xl px-5 pb-20">
-          <h2 className="display text-4xl">Preguntas</h2>
-          <div className="mt-6 divide-y rounded-3xl border bg-card px-5">
-            {faqs.map((item) => (
-              <details key={item.q} className="group py-4">
-                <summary className="cursor-pointer list-none font-medium [&::-webkit-details-marker]:hidden">
-                  {item.q}
-                </summary>
-                <p className="pt-2 text-sm text-muted-foreground">{item.a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-
-        <section className="mx-auto max-w-6xl px-5 pb-20">
-          <div className="rounded-3xl bg-primary px-6 py-12 text-primary-foreground sm:px-12">
-            <h2 className="display text-4xl sm:text-5xl">La próxima cuenta, cáele.</h2>
-            <p className="mt-3 max-w-xl text-primary-foreground/80">
-              Crea el grupo, invita con un enlace y salden cuando quieran. En la demo, el cobro se simula con un centavo.
-            </p>
-            <Button className="mt-6 h-11 bg-background text-foreground hover:bg-background/90" render={<Link href="/registro" />}>
+        <section className="rise-in px-4 pb-16 sm:px-6 sm:pb-24">
+          <div className="mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-esmeralda px-6 py-14 text-crema sm:px-12 sm:py-20">
+            <h2 className="max-w-3xl text-5xl font-semibold tracking-[-0.04em] text-balance sm:text-7xl">La próxima cuenta, cáele.</h2>
+            <p className="mt-4 max-w-xl text-lg text-crema/85">Crea el grupo, invita con un enlace y salden cuando quieran. En la demo, el cobro de prueba es de un centavo.</p>
+            <Button className="mt-8 h-12 bg-mango-paint px-5 text-base text-tinta hover:bg-mango-paint/90" render={<Link href="/registro" />}>
               Crear cuenta <ArrowRight />
             </Button>
           </div>
         </section>
       </main>
 
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted-foreground">
-          <p>Cáele · Hackatón México 2026</p>
-          <Link href="/privacidad" className="underline-offset-4 hover:underline">
+      <footer className="border-t border-tinta/10 dark:border-white/10">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-6 sm:px-6">
+          <Wordmark size="sm" />
+          <p className="text-sm text-tinta/70 dark:text-papel/70">Hackatón México 2026</p>
+          <Link href="/privacidad" className="text-sm font-medium underline-offset-4 hover:underline">
             Privacidad
           </Link>
         </div>
       </footer>
-    </div>
-  );
-}
-
-function Preview() {
-  return (
-    <div className="lift rounded-[1.75rem] border bg-card p-4 shadow-xl shadow-primary/10" aria-hidden>
-      <div className="flex items-center justify-between px-2 py-1">
-        <p className="text-sm font-medium">Viaje a Oaxaca</p>
-        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">CoDi</span>
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <div className="rounded-2xl bg-muted p-4">
-          <p className="text-xs text-muted-foreground">Te deben</p>
-          <p className="mt-1 text-2xl font-semibold text-primary">$4,374.75</p>
-        </div>
-        <div className="rounded-2xl bg-muted p-4">
-          <p className="text-xs text-muted-foreground">Debes</p>
-          <p className="mt-1 text-2xl font-semibold text-owe">$808.00</p>
-        </div>
-      </div>
-      <ul className="mt-3 flex flex-col gap-2">
-        {[
-          ["Vale", "Ana", "$808.00"],
-          ["Luis", "Ana", "$258.00"],
-          ["Sofi", "Ana", "$276.00"],
-        ].map(([from, to, amount]) => (
-          <li key={from} className="flex items-center justify-between rounded-2xl border px-3 py-3 text-sm">
-            <span>
-              <span className="font-medium">{from}</span>
-              <span className="text-muted-foreground"> le debe a </span>
-              <span className="font-medium">{to}</span>
-            </span>
-            <span className="font-semibold tabular-nums">{amount}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-3 flex items-center justify-between rounded-2xl bg-primary px-4 py-3 text-primary-foreground">
-        <span className="flex items-center gap-2 text-sm font-medium">
-          <QrCode className="size-4" /> Pagar con CoDi
-        </span>
-        <span className="text-sm tabular-nums">$808.00</span>
-      </div>
     </div>
   );
 }

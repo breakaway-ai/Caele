@@ -9,6 +9,8 @@ const files = {
   handshake: "/emoji/handshake.webp",
   popper: "/emoji/party-popper.webp",
   phone: "/emoji/phone.webp",
+  airplane: "/emoji/airplane.webp",
+  house: "/emoji/house.webp",
 } as const;
 
 export type EmojiName = keyof typeof files;
