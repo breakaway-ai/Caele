@@ -66,12 +66,15 @@ describe("home reads", () => {
       ["Ana Ruiz", "Luis Ortega", "Sofi Beltrán", "Vale Mendoza"].sort(),
     );
     expect(calls.filter((call) => call === "expensesInGroups")).toEqual(["expensesInGroups"]);
-    expect(calls.filter((call) => call === "members")).toEqual([]);
+    expect(calls.filter((call) => call === "members")).toEqual(["members"]);
     expect(calls.filter((call) => call === "people")).toEqual(["people"]);
+    expect(calls.filter((call) => call === "payersFor")).toEqual(["payersFor"]);
+    expect(calls).not.toContain("updatePerson");
 
     calls.length = 0;
     const feed = await activityFeed(profile);
     expect(feed.length).toBe(home.activity.length);
-    expect(calls).toEqual(["personByProfile", "activityFor"]);
+    expect(feed.some((item) => item.groupName)).toBe(true);
+    expect(calls).toEqual(["personByProfile", "activityFor", "groupsForPerson"]);
   });
 });

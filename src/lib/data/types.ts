@@ -221,6 +221,8 @@ export type Repo = {
   insertExpense(expense: Expense, payers: Payer[], shares: Share[], activity: Activity): Promise<void>;
   replaceExpense(expense: Expense, payers: Payer[], shares: Share[], activity: Activity): Promise<void>;
   softDeleteExpense(id: string, activity: Activity): Promise<void>;
+  /** Removes an expense that never finished saving, including its activity row. */
+  discardExpense(id: string, activityId: string | null): Promise<void>;
   receiptFor(expenseId: string): Promise<StoredReceipt | null>;
   replaceReceipt(receipt: StoredReceipt): Promise<void>;
 

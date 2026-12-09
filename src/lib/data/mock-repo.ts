@@ -364,6 +364,19 @@ export class MockRepo implements Repo {
     });
   }
 
+  discardExpense(id: string, activityId: string | null) {
+    return this.run((db) => {
+      const itemIds = new Set(db.receiptItems.filter((item) => item.expenseId === id).map((item) => item.id));
+      db.expenses = db.expenses.filter((item) => item.id !== id);
+      db.payers = db.payers.filter((item) => item.expenseId !== id);
+      db.shares = db.shares.filter((item) => item.expenseId !== id);
+      db.receipts = db.receipts.filter((item) => item.expenseId !== id);
+      db.receiptItems = db.receiptItems.filter((item) => item.expenseId !== id);
+      db.receiptAssignments = db.receiptAssignments.filter((item) => !itemIds.has(item.itemId));
+      if (activityId) db.activity = db.activity.filter((item) => item.id !== activityId);
+    });
+  }
+
   paymentsForGroups(groupIds: string[]) {
     return this.run((db) => db.payments.filter((payment) => payment.groupId && groupIds.includes(payment.groupId)));
   }

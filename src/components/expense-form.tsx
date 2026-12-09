@@ -23,7 +23,7 @@ import {
 import { CATEGORIES } from "@/lib/domain/categories";
 import { formatMXN } from "@/lib/domain/money";
 import type { SplitMode } from "@/lib/domain/split";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -189,6 +189,7 @@ export function ExpenseForm({
     people,
     involvedIds: involved,
     split,
+    mode,
   });
   const payer = people.find((person) => person.id === payerId) ?? people.find((person) => person.id === meId);
   const suggested = !categoryTouched ? suggestCategory(description) : null;
@@ -803,16 +804,14 @@ export function ExpenseForm({
       </section>
 
       <div className="fixed inset-x-0 bottom-[4.5rem] z-30 border-t bg-background/95 shadow-sm backdrop-blur-md md:bottom-0 md:left-[15.5rem]">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 md:px-8">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 md:px-8">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{summary}</p>
             <p id={reasonId} className={cn("text-xs font-medium", blocker ? "text-destructive" : "text-primary")}>
               {pending ? "Guardando…" : (blocker ?? "Listo para guardar")}
             </p>
           </div>
-          <Button type="submit" className="h-11 w-full px-4 sm:w-auto" disabled={blocker !== null || pending} aria-describedby={reasonId}>
-            {pending ? "Guardando…" : submitLabel}
-          </Button>
+          <PendingButton className="h-11 w-full px-4 sm:w-auto" disabled={blocker !== null} aria-describedby={reasonId} idle={submitLabel} busy="Guardando…" />
         </div>
       </div>
     </form>

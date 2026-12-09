@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { classifyIva, settleItemized, splitLine, tipChoiceFor, tipFromPercent, type ItemAssignment, type ItemLine } from "./itemized";
+import { classifyIva, prepareAssignments, settleItemized, splitLine, ticketBanner, tipChoiceFor, tipFromPercent, type ItemAssignment, type ItemLine } from "./itemized";
+import { SAMPLE_TICKET } from "./sample-ticket";
+import { formatMXN } from "./money";
 
 const vale = "vale";
 const ana = "ana";
@@ -126,6 +128,54 @@ describe("tipChoiceFor", () => {
     expect(tipChoiceFor(23600, 2360)).toBe("10");
     expect(tipChoiceFor(23600, 3540)).toBe("15");
     expect(tipChoiceFor(23600, 3500)).toBe("other");
+  });
+});
+
+describe("prepareAssignments", () => {
+  const line: ItemLine = { id: "aguas", name: "Agua", quantity: 3, lineCents: 7500 };
+
+  it("treats blanks as an equal split and rejects a zero", () => {
+    expect(
+      prepareAssignments([line], [
+        { itemId: "aguas", personId: "vale", units: null },
+        { itemId: "aguas", personId: "ana", units: null },
+      ]).ok,
+    ).toBe(true);
+    const mixed = prepareAssignments([line], [
+      { itemId: "aguas", personId: "vale", units: 1 },
+      { itemId: "aguas", personId: "ana", units: 1 },
+      { itemId: "aguas", personId: "luis", units: null },
+    ]);
+    expect(mixed.ok).toBe(false);
+    const zero = prepareAssignments([line], [{ itemId: "aguas", personId: "vale", units: 0 }]);
+    expect(zero.ok).toBe(false);
+    if (!zero.ok) expect(zero.error).toMatch(/enteros/);
+  });
+});
+
+describe("ticketBanner", () => {
+  it("does not say the total matches while money is still unassigned", () => {
+    const banner = ticketBanner({ unassignedCents: 23600, computedCents: 23600, scannedCents: 23600, negative: false });
+    expect(banner.text).toBe(`Faltan ${formatMXN(23600)} por asignar.`);
+    expect(banner.text).not.toMatch(/Coincide/);
+  });
+});
+
+describe("sample ticket", () => {
+  it("keeps IVA inside the prices and starts without a tip", () => {
+    const itemSum = SAMPLE_TICKET.items.reduce((acc, item) => acc + item.lineCents, 0);
+    expect(itemSum).toBe(SAMPLE_TICKET.totalCents);
+    expect(SAMPLE_TICKET.tipCents).toBe(0);
+    expect(
+      classifyIva({
+        itemSumCents: itemSum,
+        taxCents: SAMPLE_TICKET.taxCents,
+        tipCents: SAMPLE_TICKET.tipCents,
+        discountCents: 0,
+        totalCents: SAMPLE_TICKET.totalCents,
+      }).exclusiveCents,
+    ).toBe(0);
+    expect(tipChoiceFor(itemSum, SAMPLE_TICKET.tipCents)).toBe("none");
   });
 });
 

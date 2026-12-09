@@ -2,12 +2,12 @@
 
 import { useActionState } from "react";
 import type { FormState } from "@/server/actions";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export function MemberForm({ action }: { action: (state: FormState, formData: FormData) => Promise<FormState> }) {
-  const [state, formAction, pending] = useActionState(action, { error: "" });
+  const [state, formAction] = useActionState(action, { error: "" });
   return (
     <form action={formAction} className="grid gap-3 rounded-2xl border bg-card p-4">
       <p className="text-sm font-medium">Agregar a alguien que aún no está</p>
@@ -30,9 +30,7 @@ export function MemberForm({ action }: { action: (state: FormState, formData: Fo
           <Input id="member-phone" name="phone" inputMode="tel" />
         </div>
       </div>
-      <Button type="submit" disabled={pending} variant="outline" className="h-11">
-        {pending ? "Agregando…" : "Agregar"}
-      </Button>
+      <PendingButton variant="outline" className="h-11" idle="Agregar" busy="Agregando…" />
     </form>
   );
 }

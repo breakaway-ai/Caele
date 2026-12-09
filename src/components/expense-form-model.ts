@@ -82,13 +82,13 @@ export type SplitView = {
 function moneyGap(gapCents: number): string {
   if (gapCents === 0) return "Cuadra ✓";
   if (gapCents > 0) return `Faltan ${formatMXN(gapCents)}`;
-  return `Sobran ${formatMXN(-gapCents)}`;
+  return `Te pasas por ${formatMXN(-gapCents)}`;
 }
 
 function percentGap(gapBps: number): string {
   const abs = Math.abs(gapBps) / 100;
   const shown = Number.isInteger(abs) ? String(abs) : abs.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
-  return gapBps > 0 ? `Faltan ${shown}%` : `Sobran ${shown}%`;
+  return gapBps > 0 ? `Faltan ${shown}%` : `Te pasas por ${shown}%`;
 }
 
 function failed(involved: string[], label: string): SplitView {
@@ -270,7 +270,7 @@ export function saveBlocker(input: SaveInput): string | null {
     if (!payers.balanced) {
       if (payers.gapCents === null) return payers.label;
       if (payers.gapCents > 0) return `Faltan ${formatMXN(payers.gapCents)} de quien pagó.`;
-      return `Sobran ${formatMXN(-payers.gapCents)} de quien pagó.`;
+      return `Te pasas por ${formatMXN(-payers.gapCents)} de quien pagó.`;
     }
   }
   return null;
@@ -285,6 +285,7 @@ export function summaryLine(input: {
   people: { id: string; name: string }[];
   involvedIds: string[];
   split: SplitView;
+  mode: SplitMode;
 }): string {
   const cents = readMoney(input.amount);
   const money = cents !== null && cents > 0 ? compactMXN(cents) : "Sin monto";
@@ -292,7 +293,18 @@ export function summaryLine(input: {
   const sharing = input.split.balanced
     ? input.split.rows.filter((row) => (row.amountCents ?? 0) > 0).length
     : input.involvedIds.length;
-  const between = sharing <= 0 ? "sin personas" : sharing === 1 ? "solo 1 persona" : `se divide entre ${sharing}`;
+  const between =
+    sharing <= 0
+      ? "sin personas"
+      : input.mode === "exact"
+        ? "montos exactos"
+        : input.mode === "percent"
+          ? "por porcentaje"
+          : input.mode === "shares"
+            ? "por partes"
+            : sharing === 1
+              ? "solo 1 persona"
+              : `se divide entre ${sharing}`;
   return `${money} · ${who} · ${between}`;
 }
 

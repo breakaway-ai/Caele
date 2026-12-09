@@ -1,8 +1,10 @@
 "use client";
 
-import type { MouseEvent } from "react";
-import { cashAction, codiAction } from "@/server/actions";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { useActionState } from "react";
+import { settleAction } from "@/server/actions";
+import { formatMXN, parsePesos } from "@/lib/domain/money";
+import { PendingButton } from "@/components/pending-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -10,7 +12,6 @@ export function SettleForm({
   groupId,
   debtorId,
   creditorId,
-  back,
   pesos,
   hint,
   youPay,
@@ -27,39 +28,36 @@ export function SettleForm({
   youReceive: boolean;
   note: string;
 }) {
-  function setIntent(value: string) {
-    return (event: MouseEvent<HTMLButtonElement>) => {
-      const field = event.currentTarget.form?.elements.namedItem("intent");
-      if (field && "value" in field) field.value = value;
-    };
-  }
+  const [state, action] = useActionState(settleAction, { error: "" });
+  const [amount, setAmount] = useState(pesos);
+  const typed = parsePesos(amount);
+  const max = parsePesos(pesos) ?? 0;
+  const over = typed !== null && max > 0 && typed > max;
 
   return (
-    <form className="flex flex-col gap-4 rounded-2xl border bg-card p-4">
+    <form action={action} className="flex flex-col gap-4 rounded-2xl border bg-card p-4">
       <input type="hidden" name="groupId" value={groupId} />
       <input type="hidden" name="debtor" value={debtorId} />
       <input type="hidden" name="creditor" value={creditorId} />
-      <input type="hidden" name="back" value={back} />
-      <input type="hidden" name="intent" defaultValue="pay" />
       <div className="flex flex-col gap-2">
         <Label htmlFor="amount">Monto (MXN)</Label>
-        <Input id="amount" name="amount" inputMode="decimal" defaultValue={pesos} />
+        <Input id="amount" name="amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
         <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
+      {over ? (
+        <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+          Te pasas por {formatMXN((typed ?? 0) - max)}.
+        </p>
+      ) : null}
+      {state.error ? (
+        <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+          {state.error}
+        </p>
+      ) : null}
       <div className="flex flex-col gap-2">
-        {youPay ? (
-          <Button type="submit" className="h-11" formAction={codiAction} onClick={setIntent("pay")}>
-            Pagar con CoDi
-          </Button>
-        ) : null}
-        {youReceive ? (
-          <Button type="submit" className="h-11" formAction={codiAction} onClick={setIntent("request")}>
-            Cobrar con CoDi
-          </Button>
-        ) : null}
-        <Button type="submit" variant="outline" className="h-11" formAction={cashAction} onClick={setIntent("pay")}>
-          Registrar pago en efectivo
-        </Button>
+        {youPay ? <PendingButton name="channel" value="codi-pay" className="h-11" disabled={over} idle="Pagar con CoDi" busy="Enviando…" /> : null}
+        {youReceive ? <PendingButton name="channel" value="codi-request" className="h-11" disabled={over} idle="Cobrar con CoDi" busy="Enviando…" /> : null}
+        <PendingButton name="channel" value="cash" variant="outline" className="h-11" disabled={over} idle="Registrar pago en efectivo" busy="Guardando…" />
       </div>
       <p className="text-xs text-muted-foreground">{note}</p>
     </form>

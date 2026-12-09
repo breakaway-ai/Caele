@@ -1,3 +1,5 @@
+import { formatMXN } from "@/lib/domain/money";
+
 export type AdjustmentMode = "proportional" | "even";
 
 export type ItemLine = {
@@ -13,6 +15,50 @@ export type ItemAssignment = {
   /** Null splits the line evenly. A number is how many units this person had. */
   units: number | null;
 };
+
+export type PreparedAssignments =
+  | { ok: true; assignments: ItemAssignment[] }
+  | { ok: false; error: string };
+
+/**
+ * Equal split when every unit box is empty.
+ * A partial fill is an error, and a number has to be an integer greater than zero
+ * whose sum does not pass the quantity. Never emits 0: the database rejects it.
+ */
+export function prepareAssignments(items: ItemLine[], assignments: ItemAssignment[]): PreparedAssignments {
+  const byItem = new Map<string, ItemAssignment[]>();
+  for (const row of assignments) {
+    if (!row.itemId || !row.personId) continue;
+    const list = byItem.get(row.itemId) ?? [];
+    list.push(row);
+    byItem.set(row.itemId, list);
+  }
+  const out: ItemAssignment[] = [];
+  for (const item of items) {
+    const rows = byItem.get(item.id) ?? [];
+    const specified = rows.filter((row) => row.units !== null && row.units !== undefined);
+    if (specified.length === 0) {
+      for (const row of rows) out.push({ itemId: row.itemId, personId: row.personId, units: null });
+      continue;
+    }
+    if (specified.length !== rows.length) {
+      return { ok: false, error: "Completa las unidades o déjalas vacías para partirlo igual." };
+    }
+    let sum = 0;
+    for (const row of specified) {
+      const units = row.units ?? 0;
+      if (!Number.isInteger(units) || units <= 0) {
+        return { ok: false, error: "Las unidades tienen que ser enteros mayores a cero." };
+      }
+      sum += units;
+      out.push({ itemId: row.itemId, personId: row.personId, units });
+    }
+    if (sum > Math.max(1, item.quantity)) {
+      return { ok: false, error: "Las unidades no pueden pasar de la cantidad." };
+    }
+  }
+  return { ok: true, assignments: out };
+}
 
 export type ItemizedInput = {
   items: ItemLine[];
@@ -183,4 +229,26 @@ export function tipChoiceFor(itemSumCents: number, tipCents: number): "none" | "
 export function tipFromPercent(itemSumCents: number, percent: number): number {
   if (!Number.isFinite(percent) || percent < 0) return 0;
   return Math.round((Math.max(0, itemSumCents) * percent) / 100);
+}
+
+/** One status for the ticket. Unassigned money wins over "the total matches". */
+export function ticketBanner(input: {
+  unassignedCents: number;
+  computedCents: number;
+  scannedCents: number | null;
+  negative: boolean;
+}): { tone: "ok" | "bad"; text: string } {
+  if (input.negative) return { tone: "bad", text: "El reparto deja a alguien en negativo." };
+  if (input.unassignedCents > 0) return { tone: "bad", text: `Faltan ${formatMXN(input.unassignedCents)} por asignar.` };
+  if (input.scannedCents !== null && input.scannedCents !== input.computedCents) {
+    const gap = input.scannedCents - input.computedCents;
+    const verb = gap > 0 ? "está corta" : "se pasa";
+    return {
+      tone: "bad",
+      text: `El ticket dice ${formatMXN(input.scannedCents)}. Esta cuenta ${verb} por ${formatMXN(Math.abs(gap))}.`,
+    };
+  }
+  if (input.computedCents > 0 && input.scannedCents !== null) return { tone: "ok", text: "Coincide con el total." };
+  if (input.computedCents > 0) return { tone: "ok", text: "Listo para guardar." };
+  return { tone: "bad", text: "Agrega los platillos." };
 }

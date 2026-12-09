@@ -37,7 +37,9 @@ export default async function PagoPage({
     if (error instanceof AppError) notFound();
     throw error;
   }
-  const { payment, debtor, creditor, youPay, demoCents, mockPey } = view;
+  const { payment, debtor, creditor, youPay, youReceive, leftCents, demoCents, mockPey } = view;
+  const settled = payment.status === "paid" && leftCents === 0;
+  const partial = payment.status === "paid" && leftCents !== null && leftCents > 0;
   const back = payment.groupId ? `/app/g/${payment.groupId}` : "/app";
   const waiting = payment.status === "sent" || payment.status === "pending";
   return (
@@ -52,7 +54,7 @@ export default async function PagoPage({
             {payment.method === "cash" ? "Pago en efectivo" : "Cobro CoDi"}
           </h1>
           <p className="text-muted-foreground">
-            {debtor.displayName} → {creditor.displayName}
+            {youPay ? `Le pagas a ${creditor.displayName.split(" ")[0]}` : youReceive ? `${debtor.displayName.split(" ")[0]} te paga` : `${debtor.displayName} → ${creditor.displayName}`}
           </p>
         </div>
         <Badge variant={payment.status === "paid" ? "default" : payment.status === "failed" ? "destructive" : "secondary"}>
@@ -65,9 +67,9 @@ export default async function PagoPage({
         </p>
       ) : null}
       <p className="text-4xl font-semibold tabular-nums">{formatMXN(payment.amountCents)}</p>
-      {demoCents && payment.method === "codi" ? (
-        <p className="rounded-2xl bg-accent px-4 py-3 text-sm text-accent-foreground">
-          El grupo ve {formatMXN(payment.amountCents)}. A pey se le pide {formatMXN(demoCents)} porque DEMO_CHARGE_CENTS está activo.
+      {demoCents && payment.method === "codi" && payment.status !== "paid" ? (
+        <p className="rounded-2xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">
+          Modo demo: se cobra {formatMXN(demoCents)}. El grupo sigue viendo {formatMXN(payment.amountCents)}.
         </p>
       ) : null}
       {payment.failure && payment.status !== "paid" ? <p className="text-sm text-muted-foreground">{payment.failure}</p> : null}
@@ -76,14 +78,18 @@ export default async function PagoPage({
           <span className="grid size-14 place-items-center rounded-full bg-primary text-primary-foreground">
             <Check className="size-7" strokeWidth={2.75} />
           </span>
-          <p className="text-lg font-semibold">¡Saldado!</p>
+          <p className="text-lg font-semibold">{settled ? "¡Saldado!" : "Pago recibido"}</p>
           <p className="max-w-sm text-sm text-muted-foreground">
-            {payment.method === "codi" ? "El dinero fue a la cuenta de quien lo recibe." : "Quedó apuntado como pago en efectivo."}
+            {partial
+              ? `Abonaste ${formatMXN(payment.amountCents)}, quedan ${formatMXN(leftCents ?? 0)}.`
+              : payment.method === "codi"
+                ? "El dinero fue a la cuenta de quien lo recibe."
+                : "Quedó apuntado como pago en efectivo."}
           </p>
         </div>
       ) : null}
-      <PaidCelebration id={payment.id} active={payment.status === "paid"} />
-      {payment.method === "codi" && payment.qrImage ? (
+      <PaidCelebration id={payment.id} active={settled} />
+      {payment.status !== "paid" && payment.method === "codi" && payment.qrImage ? (
         <figure className="flex flex-col items-center gap-3 rounded-3xl border bg-white p-6 text-neutral-900">
           {/* The QR is a payment code; the alt text describes the action, not the pixels. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -113,9 +119,11 @@ export default async function PagoPage({
           Intentar de nuevo
         </Button>
       ) : null}
-      <p className="text-xs text-muted-foreground">
-        El cobro vence a los 6 minutos. Cáele no retiene el dinero: entra a la CLABE de {creditor.displayName}. Banxico puede tardar hasta 5 días hábiles en activar una cuenta nueva.
-      </p>
+      {payment.status === "paid" ? null : (
+        <p className="text-xs text-muted-foreground">
+          El cobro vence a los 6 minutos. Cáele no retiene el dinero: entra a la cuenta de {creditor.displayName.split(" ")[0]}. Banxico puede tardar hasta 5 días hábiles en activar una cuenta nueva.
+        </p>
+      )}
     </div>
   );
 }

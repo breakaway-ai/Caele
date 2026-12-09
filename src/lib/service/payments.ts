@@ -8,7 +8,7 @@ import { signedPaymentRequest } from "@/lib/pey/sign";
 import { handlePeyEvent, verifyPeyWebhook, type PeyEvent, type WebhookCharge, type WebhookRepo } from "@/lib/pey/webhook";
 import { AppError, db, requireGroupAccess } from "./common";
 import { edgeAmount, ledger } from "./ledger";
-import { ensurePerson, loadPerson } from "./people";
+import { loadPerson } from "./people";
 
 const LOOKUP_GRACE_MS = 60 * 60 * 1000;
 
@@ -64,7 +64,7 @@ type SettleInput = {
 };
 
 async function assertParties(profile: Profile, input: SettleInput) {
-  const me = await ensurePerson(profile);
+  const me = await loadPerson(profile);
   if (input.groupId) await requireGroupAccess(profile, input.groupId);
   else if (me.id !== input.debtorPersonId && me.id !== input.creditorPersonId) {
     throw new AppError("Este pago no es tuyo.");
@@ -75,28 +75,30 @@ async function assertParties(profile: Profile, input: SettleInput) {
   }
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) throw new AppError("El monto tiene que ser mayor a cero.");
   const owed = await debtInContext(input.groupId, input.debtorPersonId, input.creditorPersonId);
-  if (input.amountCents > owed) throw new AppError("Ese monto es mayor a la deuda.");
+  if (input.amountCents > owed) throw new AppError(`Te pasas por ${formatMXN(input.amountCents - owed)}.`);
   return me;
 }
 
 export async function startCodi(profile: Profile, input: SettleInput) {
   const me = await assertParties(profile, input);
-  const creditor = await mustPerson(input.creditorPersonId);
-  const debtor = await mustPerson(input.debtorPersonId);
-  const creditorProfile = creditor.profileId ? await db().profile(creditor.profileId) : null;
+  const [creditor, debtor] = await Promise.all([mustPerson(input.creditorPersonId), mustPerson(input.debtorPersonId)]);
+  const [creditorProfile, debtorProfile, group, open] = await Promise.all([
+    creditor.profileId ? db().profile(creditor.profileId) : Promise.resolve(null),
+    debtor.profileId ? db().profile(debtor.profileId) : Promise.resolve(null),
+    input.groupId ? db().group(input.groupId) : Promise.resolve(null),
+    findOpen(input),
+  ]);
   if (!creditorProfile || creditorProfile.codiStatus !== "active" || !creditorProfile.peyBankAccountId) {
     throw new AppError(
       `${creditor.displayName} todavía no tiene una CLABE activa. Cáele no retiene el dinero: el cobro entra directo a su banco, y Banxico puede tardar hasta 5 días hábiles en activar una CLABE nueva.`,
     );
   }
-  const open = await findOpen(input);
   if (open) return open.id;
 
-  const phone = (debtor.profileId ? (await db().profile(debtor.profileId))?.phone10 : null) ?? debtor.phone10;
+  const phone = debtorProfile?.phone10 ?? debtor.phone10;
   const now = new Date();
   const chargeCents = chargeAmountCents(input.amountCents);
   const demo = demoChargeCents() !== null;
-  const group = input.groupId ? await db().group(input.groupId) : null;
   const payment: Payment = {
     id: crypto.randomUUID(),
     groupId: input.groupId,
@@ -154,7 +156,7 @@ export async function startCodi(profile: Profile, input: SettleInput) {
       payment.failure = error instanceof PeyError ? error.message : "El QR no se pudo generar. La notificación sí salió.";
     }
     if (!payment.peyTransactionId && !payment.qrImage && !payment.peyQrId) {
-      throw new PeyError(502, "NO_CHARGE", "pey no generó ni la notificación ni el QR");
+      throw new PeyError(502, "NO_CHARGE", "Tu banco no generó ni la notificación ni el QR.");
     }
     payment.status = "sent";
     payment.expiresAt = new Date(now.getTime() + CHARGE_TTL_SECONDS * 1000).toISOString();
@@ -182,16 +184,15 @@ export async function startCodi(profile: Profile, input: SettleInput) {
 }
 
 export async function recordCash(profile: Profile, input: Omit<SettleInput, "intent">) {
-  const me = await ensurePerson(profile);
+  const me = await loadPerson(profile);
   if (input.groupId) await requireGroupAccess(profile, input.groupId);
   else if (me.id !== input.debtorPersonId && me.id !== input.creditorPersonId) {
     throw new AppError("Este pago no es tuyo.");
   }
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) throw new AppError("El monto tiene que ser mayor a cero.");
   const owed = await debtInContext(input.groupId, input.debtorPersonId, input.creditorPersonId);
-  if (input.amountCents > owed) throw new AppError("Ese monto es mayor a la deuda.");
-  const debtor = await mustPerson(input.debtorPersonId);
-  const creditor = await mustPerson(input.creditorPersonId);
+  if (input.amountCents > owed) throw new AppError(`Te pasas por ${formatMXN(input.amountCents - owed)}.`);
+  const [debtor, creditor] = await Promise.all([mustPerson(input.debtorPersonId), mustPerson(input.creditorPersonId)]);
   const now = new Date().toISOString();
   const payment: Payment = {
     id: crypto.randomUUID(),
@@ -217,16 +218,18 @@ export async function recordCash(profile: Profile, input: Omit<SettleInput, "int
     failure: null,
     createdAt: now,
   };
-  await db().insertPayment(payment);
-  await db().insertActivity({
-    id: crypto.randomUUID(),
-    groupId: input.groupId,
-    actorPersonId: me.id,
-    kind: "cash",
-    summary: `${debtor.displayName} le pagó ${formatMXN(input.amountCents)} a ${creditor.displayName} en efectivo`,
-    visiblePersonIds: [debtor.id, creditor.id],
-    createdAt: now,
-  });
+  await Promise.all([
+    db().insertPayment(payment),
+    db().insertActivity({
+      id: crypto.randomUUID(),
+      groupId: input.groupId,
+      actorPersonId: me.id,
+      kind: "cash",
+      summary: `${debtor.displayName} le pagó ${formatMXN(input.amountCents)} a ${creditor.displayName} en efectivo`,
+      visiblePersonIds: [debtor.id, creditor.id],
+      createdAt: now,
+    }),
+  ]);
   return payment.id;
 }
 
@@ -260,10 +263,13 @@ export async function paymentView(profile: Profile, paymentId: string) {
   if (!payment) throw new AppError("No encontramos el pago.");
   await assertCanSee(profile, payment);
   payment = await reconcile(payment);
-  const [debtor, creditor, me] = await Promise.all([
+  const [debtor, creditor, me, leftCents] = await Promise.all([
     mustPerson(payment.debtorPersonId),
     mustPerson(payment.creditorPersonId),
     loadPerson(profile),
+    payment.status === "paid"
+      ? debtInContext(payment.groupId, payment.debtorPersonId, payment.creditorPersonId)
+      : Promise.resolve(null),
   ]);
   return {
     payment,
@@ -271,6 +277,8 @@ export async function paymentView(profile: Profile, paymentId: string) {
     creditor,
     mine: me.id === debtor.id || me.id === creditor.id,
     youPay: me.id === debtor.id,
+    youReceive: me.id === creditor.id,
+    leftCents,
     demoCents: demoChargeCents(),
     mockPey: peyMode() === "mock",
   };

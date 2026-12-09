@@ -14,7 +14,7 @@ export function SimplifySwitch({ groupId, checked }: { groupId: string; checked:
       <span>
         <span className="block text-sm font-medium">Simplificar deudas</span>
         <span className="block text-sm text-muted-foreground">
-          {on ? "Menos transferencias: el que más debe le paga al que más le deben." : "Cada gasto conserva a quién le debes."}
+          {pending ? "Guardando…" : on ? "Menos transferencias: el que más debe le paga al que más le deben." : "Cada gasto conserva a quién le debes."}
         </span>
       </span>
       <Switch

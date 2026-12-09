@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { Wordmark } from "@/components/brand-mark";
 import { Emoji3D, type EmojiName } from "@/components/emoji-3d";
 import { LandingPhone } from "@/components/landing-phone";
+import { MotionReady } from "@/components/motion-ready";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -60,6 +61,7 @@ const cases: { title: string; body: string; emoji: EmojiName; className: string 
 export default function HomePage() {
   return (
     <div className="min-h-dvh bg-papel text-tinta dark:bg-[#0c1917] dark:text-papel">
+      <MotionReady />
       <header className="sticky top-0 z-30 border-b border-tinta/10 bg-papel/85 backdrop-blur-md dark:border-white/10 dark:bg-[#0c1917]/85">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Wordmark size="md" className="min-w-0" />

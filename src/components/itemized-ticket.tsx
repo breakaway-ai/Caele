@@ -1,18 +1,29 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useActionState } from "react";
 import { Camera, Plus, Trash2 } from "lucide-react";
 import { saveTicketAction } from "@/server/ticket-action";
 import { SAMPLE_TICKET } from "@/lib/domain/sample-ticket";
-import { classifyIva, settleItemized, tipChoiceFor, tipFromPercent } from "@/lib/domain/itemized";
+import {
+  classifyIva,
+  prepareAssignments,
+  settleItemized,
+  ticketBanner,
+  tipChoiceFor,
+  tipFromPercent,
+  type ItemAssignment,
+  type ItemLine,
+} from "@/lib/domain/itemized";
 import { formatMXN, parsePesos } from "@/lib/domain/money";
 import type { SplitMode } from "@/lib/domain/split";
 import { CATEGORIES } from "@/lib/domain/categories";
 import { todayMX } from "@/lib/domain/time";
+import { PendingButton } from "@/components/pending-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SelectField } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
 
@@ -24,6 +35,7 @@ type ItemDraft = {
   line: string;
   people: string[];
   units: Record<string, string>;
+  unitsOn: boolean;
 };
 
 type TipChoice = "none" | "10" | "15" | "other";
@@ -41,7 +53,30 @@ function pesos(cents: number) {
 }
 
 function blankItem(): ItemDraft {
-  return { id: crypto.randomUUID(), name: "", quantity: "1", line: "", people: [], units: {} };
+  return { id: crypto.randomUUID(), name: "", quantity: "1", line: "", people: [], units: {}, unitsOn: false };
+}
+
+function draftLines(items: ItemDraft[]): ItemLine[] {
+  return items.map((item) => ({
+    id: item.id,
+    name: item.name.trim() || "Platillo",
+    quantity: Math.max(1, Math.round(Number(item.quantity) || 1)),
+    lineCents: parsePesos(item.line) ?? 0,
+  }));
+}
+
+/** Empty unit boxes mean an equal split. A partial fill stays invalid until every person has a number. */
+function draftAssignments(items: ItemDraft[]): ItemAssignment[] {
+  return items.flatMap((item) => {
+    const filled = item.unitsOn && item.people.some((id) => (item.units[id] ?? "").trim() !== "");
+    if (!filled) return item.people.map((personId) => ({ itemId: item.id, personId, units: null }));
+    return item.people.map((personId) => {
+      const raw = (item.units[personId] ?? "").trim();
+      if (!raw) return { itemId: item.id, personId, units: null };
+      const units = Number(raw);
+      return { itemId: item.id, personId, units: Number.isInteger(units) ? units : -1 };
+    });
+  });
 }
 
 export function ItemizedTicket({
@@ -56,7 +91,8 @@ export function ItemizedTicket({
   aiEnabled: boolean;
 }) {
   const action = saveTicketAction.bind(null, groupId);
-  const [state, formAction, pending] = useActionState(action, { error: "" });
+  const [state, formAction] = useActionState(action, { error: "" });
+  const saveRef = useRef<HTMLDivElement>(null);
   const [merchant, setMerchant] = useState("");
   const [spentOn, setSpentOn] = useState(todayMX());
   const [category, setCategory] = useState("comida");
@@ -65,6 +101,7 @@ export function ItemizedTicket({
   const [tipChoice, setTipChoice] = useState<TipChoice>("none");
   const [tipOther, setTipOther] = useState("");
   const [ivaCents, setIvaCents] = useState(0);
+  const [includedCents, setIncludedCents] = useState(0);
   const [applyIva, setApplyIva] = useState(false);
   const [discount, setDiscount] = useState("");
   const [serviceCharge, setServiceCharge] = useState("");
@@ -76,28 +113,17 @@ export function ItemizedTicket({
   const [involved, setInvolved] = useState<string[]>(people.map((person) => person.id));
   const [classic, setClassic] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   const [scanNote, setScanNote] = useState<string | null>(aiEnabled ? null : "Sin lectura automática. Puedes capturar los platillos a mano.");
   const [scanning, setScanning] = useState(false);
+  const [assignKey, setAssignKey] = useState(0);
 
   const model = useMemo(() => {
-    const lines = items
-      .map((item) => ({
-        id: item.id,
-        name: item.name.trim() || "Platillo",
-        quantity: Math.max(1, Math.round(Number(item.quantity) || 1)),
-        lineCents: parsePesos(item.line) ?? 0,
-      }))
-      .filter((item) => item.lineCents > 0);
-    const assignments = items.flatMap((item) => {
-      const quantity = Math.max(1, Math.round(Number(item.quantity) || 1));
-      const usingUnits = quantity > 1 && item.people.some((id) => (item.units[id] ?? "") !== "");
-      return item.people.map((personId) => ({
-        itemId: item.id,
-        personId,
-        units: usingUnits ? Math.max(0, Math.round(Number(item.units[personId]) || 0)) : null,
-      }));
-    });
-    const itemSumCents = lines.reduce((acc, item) => acc + item.lineCents, 0);
+    const lines = draftLines(items);
+    const priced = lines.filter((item) => item.lineCents > 0);
+    const assignments = draftAssignments(items);
+    const prepared = prepareAssignments(lines, assignments);
+    const itemSumCents = priced.reduce((acc, item) => acc + item.lineCents, 0);
     const tipCents =
       tipChoice === "10"
         ? tipFromPercent(itemSumCents, 10)
@@ -112,27 +138,43 @@ export function ItemizedTicket({
     const extraCents = (parsePesos(serviceCharge) ?? 0) + (parsePesos(shipping) ?? 0);
     const discountCents = parsePesos(discount) ?? 0;
     const computed = Math.max(0, itemSumCents + taxCents + tipCents + extraCents - discountCents);
+    const settled = settleItemized({
+      items: priced,
+      assignments: prepared.ok ? prepared.assignments : assignments,
+      taxCents,
+      tipCents,
+      discountCents,
+      extraCents,
+      totalCents: computed,
+      mode: evenTip ? "even" : "proportional",
+    });
     return {
-      ...settleItemized({
-        items: lines,
-        assignments,
-        taxCents,
-        tipCents,
-        discountCents,
-        extraCents,
-        totalCents: computed,
-        mode: evenTip ? "even" : "proportional",
-      }),
+      ...settled,
       tipCents,
       taxCents,
       extraCents,
       discountCents,
       computed,
       scanned: parsePesos(ticketTotal),
+      unitError: prepared.ok ? "" : prepared.error,
+      assignments: prepared.ok ? prepared.assignments : assignments,
     };
   }, [items, tipChoice, tipOther, applyIva, ivaCents, discount, serviceCharge, shipping, ticketTotal, evenTip]);
 
   const nameOf = (id: string) => people.find((person) => person.id === id)?.name ?? "Alguien";
+  const banner = ticketBanner({
+    unassignedCents: splitMode === "itemized" ? model.unassignedCents : 0,
+    computedCents: model.computed,
+    scannedCents: model.scanned,
+    negative: model.perPerson.some((row) => row.totalCents < 0),
+  });
+  const saveError = state.error || model.unitError;
+  const blocked = splitMode === "itemized" && (Boolean(model.unitError) || model.unassignedCents !== 0 || model.computed <= 0 || model.perPerson.some((row) => row.totalCents < 0));
+
+  useEffect(() => {
+    if (!saveError) return;
+    saveRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [saveError]);
 
   function patchItem(id: string, patch: Partial<ItemDraft>) {
     setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
@@ -147,28 +189,12 @@ export function ItemizedTicket({
   }
 
   function everyone(item: ItemDraft) {
-    const quantity = Math.max(1, Math.round(Number(item.quantity) || 1));
-    const units: Record<string, string> = {};
-    if (quantity > 1) {
-      const base = Math.floor(quantity / people.length);
-      let extra = quantity - base * people.length;
-      for (const person of people) {
-        const mine = base + (extra > 0 ? 1 : 0);
-        if (extra > 0) extra -= 1;
-        if (mine > 0) units[person.id] = String(mine);
-      }
-    }
-    patchItem(item.id, { people: people.map((person) => person.id), units });
+    patchItem(item.id, { people: people.map((person) => person.id), units: {}, unitsOn: false });
   }
 
   function assignAllTo(personId: string) {
-    setItems((current) =>
-      current.map((item) => ({
-        ...item,
-        people: [personId],
-        units: {},
-      })),
-    );
+    setItems((current) => current.map((item) => ({ ...item, people: [personId], units: {}, unitsOn: false })));
+    setAssignKey((current) => current + 1);
   }
 
   function applyMoney(input: { itemSum: number; tax: number; tip: number; discount: number; total: number }) {
@@ -180,6 +206,7 @@ export function ItemizedTicket({
       totalCents: input.total,
     });
     setIvaCents(reading.exclusiveCents);
+    setIncludedCents(reading.includedCents);
     setApplyIva(reading.exclusiveCents > 0);
     const choice = tipChoiceFor(input.itemSum, input.tip);
     setTipChoice(choice);
@@ -207,6 +234,7 @@ export function ItemizedTicket({
         line: pesos(item.lineCents),
         people: [],
         units: {},
+        unitsOn: false,
       })),
     );
     setScanNote("Ticket de ejemplo listo. Asigna cada platillo.");
@@ -214,6 +242,7 @@ export function ItemizedTicket({
 
   async function onFile(file: File | undefined) {
     if (!file) return;
+    setFileName(file.name);
     setPreview(URL.createObjectURL(file));
     if (!aiEnabled) {
       setScanNote("La foto se guardará con el gasto. Captura los platillos a mano o usa el ejemplo.");
@@ -258,6 +287,7 @@ export function ItemizedTicket({
             line: item.line,
             people: [],
             units: {},
+            unitsOn: false,
           })),
         );
       }
@@ -285,32 +315,16 @@ export function ItemizedTicket({
     splitMode,
     payerId,
     items: items.map((item) => ({ id: item.id, name: item.name, quantity: Number(item.quantity) || 1, line: item.line })),
-    assignments: items.flatMap((item) => {
-      const quantity = Math.max(1, Math.round(Number(item.quantity) || 1));
-      const usingUnits = quantity > 1 && item.people.some((id) => (item.units[id] ?? "") !== "");
-      return item.people.map((personId) => ({
-        itemId: item.id,
-        personId,
-        units: usingUnits ? Number(item.units[personId] || 0) : null,
-      }));
-    }),
+    assignments: model.assignments,
     involved,
     exact: splitMode === "exact" ? classic : {},
     percent: splitMode === "percent" ? classic : {},
     shares: splitMode === "shares" ? classic : {},
   };
 
-  const blocked = splitMode === "itemized" && (model.unassignedCents !== 0 || model.computed <= 0 || model.perPerson.some((row) => row.totalCents < 0));
-  const ticketGap = model.scanned === null ? null : model.scanned - model.computed;
-
   return (
-    <form action={formAction} className="flex flex-col gap-6 pb-8">
+    <form action={formAction} className="flex flex-col gap-6 pb-36">
       <input type="hidden" name="payload" value={JSON.stringify(payload)} />
-      {state.error ? (
-        <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive" role="alert">
-          {state.error}
-        </p>
-      ) : null}
 
       <section className="rounded-3xl border border-dashed bg-card p-4">
         <Label htmlFor="receipt" className="text-base">
@@ -322,15 +336,22 @@ export function ItemizedTicket({
         <div className="mt-3 flex flex-col gap-3">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview} alt="Vista previa del ticket" className="max-h-72 w-full rounded-2xl object-contain bg-white" />
+            <img src={preview} alt="Vista previa del ticket" className="max-h-72 w-full rounded-2xl bg-white object-contain" />
           ) : null}
-          <Input id="receipt" name="receipt" type="file" accept="image/*" capture="environment" onChange={(event) => void onFile(event.target.files?.[0])} />
+          <label
+            htmlFor="receipt"
+            className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed bg-background px-4 py-8 text-center text-sm font-medium hover:bg-muted"
+          >
+            <Camera className="size-5" />
+            {scanning ? "Leyendo el ticket…" : fileName ? fileName : "Elegir foto del ticket"}
+            <span className="text-xs font-normal text-muted-foreground">JPG o PNG</span>
+          </label>
+          <Input id="receipt" name="receipt" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(event) => void onFile(event.target.files?.[0])} />
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={loadSample}>
               <Camera /> Ticket de ejemplo
             </Button>
           </div>
-          {scanning ? <p className="text-sm text-muted-foreground">Leyendo el ticket…</p> : null}
           {scanNote ? <p className="text-sm">{scanNote}</p> : null}
         </div>
       </section>
@@ -342,27 +363,15 @@ export function ItemizedTicket({
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="spentOn">Fecha</Label>
-          <Input id="spentOn" type="date" value={spentOn} onChange={(event) => setSpentOn(event.target.value)} />
+          <Input id="spentOn" type="date" className="h-11 scheme-light dark:scheme-dark" value={spentOn} onChange={(event) => setSpentOn(event.target.value)} />
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="category">Categoría</Label>
-          <select id="category" value={category} onChange={(event) => setCategory(event.target.value)} className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm">
-            {CATEGORIES.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+          <SelectField id="category" label="Categoría" value={category} onValueChange={setCategory} options={CATEGORIES.map((item) => ({ value: item.id, label: item.label }))} />
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="payer">¿Quién pagó el ticket?</Label>
-          <select id="payer" value={payerId} onChange={(event) => setPayerId(event.target.value)} className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm">
-            {people.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.name}
-              </option>
-            ))}
-          </select>
+          <SelectField id="payer" label="Quién pagó" value={payerId} onValueChange={setPayerId} options={people.map((person) => ({ value: person.id, label: person.name }))} />
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="ticketTotal">Total impreso en el ticket</Label>
@@ -383,13 +392,25 @@ export function ItemizedTicket({
         </div>
         {items.map((item, index) => {
           const quantity = Math.max(1, Math.round(Number(item.quantity) || 1));
+          const lineCents = parsePesos(item.line);
+          const unit = lineCents && quantity > 1 ? formatMXN(Math.round(lineCents / quantity)) : null;
           return (
             <article key={item.id} className="rounded-3xl border bg-card p-4">
-              <div className="grid gap-2 sm:grid-cols-[1fr_5rem_7rem_auto]">
-                <Input aria-label={`Nombre del platillo ${index + 1}`} value={item.name} placeholder="Tacos al pastor" onChange={(event) => patchItem(item.id, { name: event.target.value })} />
-                <Input aria-label="Cantidad" inputMode="numeric" value={item.quantity} onChange={(event) => patchItem(item.id, { quantity: event.target.value })} />
-                <Input aria-label="Precio de la línea" inputMode="decimal" value={item.line} placeholder="0.00" onChange={(event) => patchItem(item.id, { line: event.target.value })} />
-                <Button type="button" variant="ghost" size="icon" aria-label="Quitar platillo" onClick={() => setItems((current) => current.filter((row) => row.id !== item.id))}>
+              <div className="grid gap-2 sm:grid-cols-[1fr_5rem_8.5rem_auto]">
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs text-muted-foreground">Platillo</Label>
+                  <Input aria-label={`Nombre del platillo ${index + 1}`} value={item.name} placeholder="Tacos al pastor" onChange={(event) => patchItem(item.id, { name: event.target.value })} />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs text-muted-foreground">Cant.</Label>
+                  <Input aria-label="Cantidad" inputMode="numeric" value={item.quantity} onChange={(event) => patchItem(item.id, { quantity: event.target.value })} />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs text-muted-foreground">Total de la línea</Label>
+                  <Input aria-label="Total de la línea" inputMode="decimal" value={item.line} placeholder="0.00" onChange={(event) => patchItem(item.id, { line: event.target.value })} />
+                  {unit ? <p className="text-xs text-muted-foreground">c/u {unit}</p> : null}
+                </div>
+                <Button type="button" variant="ghost" size="icon" className="sm:mt-5" aria-label="Quitar platillo" onClick={() => setItems((current) => current.filter((row) => row.id !== item.id))}>
                   <Trash2 />
                 </Button>
               </div>
@@ -412,20 +433,29 @@ export function ItemizedTicket({
                   );
                 })}
               </div>
-              {quantity > 1 && item.people.length > 0 ? (
-                <div className="mt-3 grid gap-2">
-                  <p className="text-xs text-muted-foreground">Unidades de {quantity}. Si las dejas vacías, se parte el precio en partes iguales.</p>
-                  {item.people.map((personId) => (
-                    <label key={personId} className="grid grid-cols-[1fr_5rem] items-center gap-2 text-sm">
-                      {nameOf(personId)}
-                      <Input
-                        inputMode="numeric"
-                        aria-label={`Unidades de ${nameOf(personId)}`}
-                        value={item.units[personId] ?? ""}
-                        onChange={(event) => patchItem(item.id, { units: { ...item.units, [personId]: event.target.value } })}
-                      />
-                    </label>
-                  ))}
+              {item.people.length > 1 ? <p className="mt-2 text-xs text-muted-foreground">Se parte el precio en partes iguales.</p> : null}
+              {quantity > 1 && item.people.length > 1 ? (
+                <div className="mt-3">
+                  <label className="flex items-center justify-between gap-3 text-sm">
+                    <span>Definir unidades</span>
+                    <Switch checked={item.unitsOn} onCheckedChange={(on) => patchItem(item.id, { unitsOn: on, units: on ? item.units : {} })} aria-label="Definir unidades" />
+                  </label>
+                  {item.unitsOn ? (
+                    <div className="mt-3 grid gap-2">
+                      <p className="text-xs text-muted-foreground">Enteros mayores a cero. La suma no puede pasar de {quantity}.</p>
+                      {item.people.map((personId) => (
+                        <label key={personId} className="grid grid-cols-[1fr_5rem] items-center gap-2 text-sm">
+                          {nameOf(personId)}
+                          <Input
+                            inputMode="numeric"
+                            aria-label={`Unidades de ${nameOf(personId)}`}
+                            value={item.units[personId] ?? ""}
+                            onChange={(event) => patchItem(item.id, { units: { ...item.units, [personId]: event.target.value } })}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </article>
@@ -440,11 +470,13 @@ export function ItemizedTicket({
             {evenTip ? "La propina se parte en partes iguales." : "Proporcional a lo que pidió cada quien."}
           </p>
         </div>
-        {ivaCents > 0 ? (
+        {applyIva && ivaCents > 0 ? (
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-secondary px-3 py-2 text-sm text-secondary-foreground">
-            <span>IVA desglosado: se suma {formatMXN(ivaCents)}</span>
-            <Switch checked={applyIva} onCheckedChange={setApplyIva} aria-label="Sumar el IVA desglosado" />
+            <span>IVA aparte: se suma {formatMXN(ivaCents)}</span>
+            <Switch checked={applyIva} onCheckedChange={setApplyIva} aria-label="Sumar el IVA aparte" />
           </div>
+        ) : includedCents > 0 ? (
+          <p className="rounded-2xl bg-secondary px-3 py-2 text-sm text-secondary-foreground">El IVA ya viene incluido en los precios.</p>
         ) : null}
         <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Propina">
           {(
@@ -471,13 +503,7 @@ export function ItemizedTicket({
           ))}
         </div>
         {tipChoice === "other" ? (
-          <Input
-            inputMode="decimal"
-            aria-label="Propina en pesos o porcentaje"
-            placeholder="35.00 o 12%"
-            value={tipOther}
-            onChange={(event) => setTipOther(event.target.value)}
-          />
+          <Input inputMode="decimal" aria-label="Propina en pesos o porcentaje" placeholder="35.00 o 12%" value={tipOther} onChange={(event) => setTipOther(event.target.value)} />
         ) : null}
         <p className="text-sm font-medium tabular-nums">Propina {formatMXN(model.tipCents)}</p>
         <label className="flex items-center justify-between gap-3 text-sm">
@@ -495,16 +521,9 @@ export function ItemizedTicket({
         <p className="text-sm" role="status">
           {reconciliation(model.itemSumCents, model.taxCents, model.tipCents, model.extraCents, model.discountCents, model.computed)}
         </p>
-        {ticketGap === null ? null : ticketGap === 0 ? (
-          <p className="text-sm text-primary">Coincide con el total del ticket.</p>
-        ) : (
-          <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive" role="status">
-            El ticket dice {formatMXN(model.scanned ?? 0)}. Esta cuenta {ticketGap > 0 ? "está corta" : "se pasa"} por {formatMXN(Math.abs(ticketGap))}.
-          </p>
-        )}
-        {model.unassignedCents > 0 ? (
-          <p className="text-sm text-destructive">Faltan {formatMXN(model.unassignedCents)} por asignar.</p>
-        ) : null}
+        <p className={cn("text-sm", banner.tone === "ok" ? "text-primary" : "text-destructive")} role="status">
+          {banner.text}
+        </p>
       </section>
 
       <section className="flex flex-col gap-3">
@@ -554,19 +573,14 @@ export function ItemizedTicket({
             })}
           </div>
         ) : null}
-        <div className="flex flex-wrap gap-2">
-          <label className="text-sm">
-            Asignar todo a{" "}
-            <select className="ml-1 h-10 rounded-lg border bg-transparent px-2" defaultValue="" onChange={(event) => event.target.value && assignAllTo(event.target.value)}>
-              <option value="">elegir</option>
-              {people.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <SelectField
+          key={assignKey}
+          label="Asignar todo a"
+          value={null}
+          placeholder="Asignar todo a…"
+          onValueChange={assignAllTo}
+          options={people.map((person) => ({ value: person.id, label: person.name }))}
+        />
         <ul className="flex flex-col gap-2">
           {model.perPerson.map((row) => (
             <li key={row.personId} className="rounded-2xl border bg-card px-4 py-3">
@@ -581,10 +595,15 @@ export function ItemizedTicket({
         </ul>
       </section>
 
-      <div className="rounded-2xl border bg-background p-3">
-        <Button type="submit" className="h-12 w-full" disabled={pending || blocked}>
-          {pending ? "Guardando…" : blocked ? "Asigna los platillos para guardar" : `Guardar ${formatMXN(model.computed)}`}
-        </Button>
+      <div ref={saveRef} className="fixed inset-x-0 bottom-[4.6rem] z-30 border-t bg-background/95 px-4 py-3 backdrop-blur md:bottom-0 md:left-[15.5rem]">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-2">
+          {saveError ? (
+            <p tabIndex={-1} className="rounded-xl bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive" role="alert">
+              {saveError}
+            </p>
+          ) : null}
+          <PendingButton className="h-12 w-full" disabled={blocked} idle={blocked ? "Asigna los platillos para guardar" : `Guardar ${formatMXN(model.computed)}`} busy="Guardando…" />
+        </div>
       </div>
     </form>
   );

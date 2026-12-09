@@ -3,12 +3,12 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import { createGroupAction } from "@/server/actions";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export default function NuevoGrupoPage() {
-  const [state, action, pending] = useActionState(createGroupAction, { error: "" });
+  const [state, action] = useActionState(createGroupAction, { error: "" });
   return (
     <div className="flex flex-col gap-5">
       <Link href="/app/grupos" className="text-sm text-muted-foreground">
@@ -25,9 +25,7 @@ export default function NuevoGrupoPage() {
           <Label htmlFor="name">Nombre</Label>
           <Input id="name" name="name" placeholder="Viaje, depa, cena…" required />
         </div>
-        <Button type="submit" disabled={pending} className="h-11">
-          {pending ? "Creando…" : "Crear grupo"}
-        </Button>
+        <PendingButton className="h-11" idle="Crear grupo" busy="Creando…" />
       </form>
     </div>
   );
