@@ -1,162 +1,295 @@
 /**
- * Renders the Cáele mark: a cupped palm catching a mango coin.
+ * Builds Cáele icons from the palm sketch.
  * Run from the repo root: node scripts/render-brand.mjs
- * Uses sharp, which Next already depends on.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import sharp from "sharp";
 
-const EMERALD = "#007247";
-const DEEP = "#005C38";
-const MANGO = "#ED9E2F";
-const MANGO_DEEP = "#C17A14";
-const MANGO_SHADOW = "#A66A10";
-const CORAL = "#A93622";
-const CREAM = "#F4EFE4";
-const PAPEL = "#fbfaf4";
+const SOURCE = "/cursor/stores/bot/caele/hand-palm-concept.jpg";
+const CREAM = { r: 252, g: 248, b: 236 };
+const PAPEL = "#FCF8EC";
 const TINTA = "#0d2d25";
+const MANGO = "#ED9E2F";
+const EMERALD = "#007247";
 
-function capsule(x1, y1, x2, y2, r) {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len;
-  const uy = dy / len;
-  const px = -uy;
-  const py = ux;
-  const k = 0.5522847498 * r;
-  const a = [x1 + px * r, y1 + py * r];
-  const b = [x1 - px * r, y1 - py * r];
-  const c = [x2 + px * r, y2 + py * r];
-  const d = [x2 - px * r, y2 - py * r];
-  const tip = [x2 + ux * r, y2 + uy * r];
-  const back = [x1 - ux * r, y1 - uy * r];
-  const n = (p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-  const ctrl = (p, vx, vy) => n([p[0] + vx, p[1] + vy]);
-  return [
-    `M ${n(a)}`,
-    `L ${n(c)}`,
-    `C ${ctrl(c, ux * k, uy * k)} ${ctrl(tip, px * k, py * k)} ${n(tip)}`,
-    `C ${ctrl(tip, -px * k, -py * k)} ${ctrl(d, ux * k, uy * k)} ${n(d)}`,
-    `L ${n(b)}`,
-    `C ${ctrl(b, -ux * k, -uy * k)} ${ctrl(back, -px * k, -py * k)} ${n(back)}`,
-    `C ${ctrl(back, px * k, py * k)} ${ctrl(a, -ux * k, -uy * k)} ${n(a)}`,
-    "Z",
-  ].join(" ");
+function isBg(r, g, b) {
+  return r > 228 && g > 218 && b > 198 && Math.abs(r - g) < 28 && Math.abs(g - b) < 40;
+}
+function isCoral(r, g, b) {
+  return r > 150 && g < 170 && b < 150 && r > g + 28 && r > b + 24;
+}
+function isGold(r, g, b) {
+  return r > 165 && g > 85 && b < 150 && r > b + 35 && g > b - 10 && r >= g - 10;
+}
+function isGreen(r, g, b) {
+  return g > 45 && g + 8 >= r && g > b && r < 180;
 }
 
-function streak(x1, y1, x2, y2, w) {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const len = Math.hypot(dx, dy) || 1;
-  const px = -dy / len;
-  const py = dx / len;
-  const hx = px * (w / 2);
-  const hy = py * (w / 2);
-  return `M ${(x1 + hx).toFixed(1)} ${(y1 + hy).toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)} L ${(x1 - hx).toFixed(1)} ${(y1 - hy).toFixed(1)} A ${(w / 2).toFixed(1)} ${(w / 2).toFixed(1)} 0 0 1 ${(x1 + hx).toFixed(1)} ${(y1 + hy).toFixed(1)} Z`;
+function components(mask, w, h) {
+  const labels = new Int32Array(w * h);
+  const sizes = [0];
+  let current = 0;
+  const stack = [];
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i] || labels[i]) continue;
+    current += 1;
+    let size = 0;
+    stack.push(i);
+    labels[i] = current;
+    while (stack.length) {
+      const p = stack.pop();
+      size += 1;
+      const x = p % w;
+      const neighbors = [p - 1, p + 1, p - w, p + w];
+      if (x === 0) neighbors[0] = -1;
+      if (x === w - 1) neighbors[1] = -1;
+      for (const n of neighbors) {
+        if (n < 0 || n >= mask.length) continue;
+        if (!mask[n] || labels[n]) continue;
+        labels[n] = current;
+        stack.push(n);
+      }
+    }
+    sizes[current] = size;
+  }
+  let best = 1;
+  for (let id = 2; id < sizes.length; id++) if (sizes[id] > sizes[best]) best = id;
+  return { labels, best, sizes };
 }
 
-const tipward = [-0.985, -0.17];
-const stack = [0.1, 0.995];
-const indexBase = [236, 236];
-const fingerSpec = [
-  { len: 150, r: 28, fan: 0 },
-  { len: 166, r: 29, fan: 0.2 },
-  { len: 154, r: 27, fan: 0.4 },
-  { len: 118, r: 23, fan: 0.55 },
-];
-
-const fingers = fingerSpec.map((spec, i) => {
-  const bx = indexBase[0] + stack[0] * 46 * i;
-  const by = indexBase[1] + stack[1] * 46 * i;
-  const tx = bx + tipward[0] * spec.len + stack[0] * 40 * spec.fan;
-  const ty = by + tipward[1] * spec.len + stack[1] * 40 * spec.fan;
-  return capsule(bx, by, tx, ty, spec.r);
-});
-
-const palmLine = "M 230 312 C 286 386 368 424 430 378 C 490 334 500 246 466 176";
-const knuckle = { cx: 246, cy: 328, rx: 78, ry: 102 };
-const grooves = [
-  "M 150 268 C 190 286 230 304 268 318",
-  "M 168 328 C 206 342 244 356 280 366",
-  "M 196 384 C 228 396 258 406 286 412",
-];
-const coin = { cx: 318, cy: 132, r: 54 };
-const coinC = `M ${coin.cx + 26} ${coin.cy - 26} C ${coin.cx - 6} ${coin.cy - 34} ${coin.cx - 34} ${coin.cy - 8} ${coin.cx - 34} ${coin.cy + 8} C ${coin.cx - 34} ${coin.cy + 28} ${coin.cx - 2} ${coin.cy + 38} ${coin.cx + 28} ${coin.cy + 22}`;
-const sparkles = [
-  [250, 78, 264, 64],
-  [308, 62, 316, 48],
-  [376, 74, 392, 62],
-  [388, 128, 406, 136],
-  [360, 180, 374, 196],
-  [252, 168, 238, 182],
-];
-const streaks = [
-  streak(78, 64, 210, 108, 15),
-  streak(58, 98, 198, 146, 17),
-  streak(86, 136, 196, 182, 14),
-];
-
-function hand(detail) {
-  const motion = detail
-    ? `${streaks.map((d) => `<path d="${d}" fill="${CORAL}"/>`).join("")}${sparkles
-        .map(
-          ([x1, y1, x2, y2]) =>
-            `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${MANGO}" stroke-width="9" stroke-linecap="round"/>`,
-        )
-        .join("")}`
-    : "";
-  return `${motion}
-    <path d="${palmLine}" fill="none" stroke="${DEEP}" stroke-width="112" stroke-linecap="round" transform="translate(2 16)"/>
-    <ellipse cx="${knuckle.cx + 2}" cy="${knuckle.cy + 16}" rx="${knuckle.rx - 6}" ry="${knuckle.ry - 4}" fill="${DEEP}"/>
-    <path d="${palmLine}" fill="none" stroke="${EMERALD}" stroke-width="98" stroke-linecap="round"/>
-    <ellipse cx="${knuckle.cx}" cy="${knuckle.cy}" rx="${knuckle.rx}" ry="${knuckle.ry}" fill="${EMERALD}"/>
-    ${fingers.map((d) => `<path d="${d}" fill="${EMERALD}"/>`).join("")}
-    <g stroke="${DEEP}" stroke-width="13" fill="none" stroke-linecap="round">${grooves.map((d) => `<path d="${d}"/>`).join("")}</g>
-    <circle cx="${coin.cx}" cy="${coin.cy}" r="${coin.r}" fill="${MANGO}"/>
-    <path d="${coinC}" fill="none" stroke="${MANGO_SHADOW}" stroke-width="16" stroke-linecap="round" transform="translate(1.4 2.6)"/>
-    <path d="${coinC}" fill="none" stroke="${MANGO_DEEP}" stroke-width="15" stroke-linecap="round"/>`;
+function dilate(mask, w, h, radius) {
+  const out = new Uint8Array(mask.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!mask[i]) continue;
+      for (let dy = -radius; dy <= radius; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= h) continue;
+        for (let dx = -radius; dx <= radius; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= w) continue;
+          out[yy * w + xx] = 1;
+        }
+      }
+    }
+  }
+  return out;
 }
 
-export function markSvg(detail, bg) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="${bg}"/><g transform="translate(-22 6)">${hand(detail)}</g></svg>`;
+function cropSquare(rgba, w, h, box, padRatio) {
+  const bw = box.maxX - box.minX + 1;
+  const bh = box.maxY - box.minY + 1;
+  const side = Math.ceil(Math.max(bw, bh) / (1 - padRatio * 2));
+  const cx = (box.minX + box.maxX) / 2;
+  const cy = (box.minY + box.maxY) / 2;
+  let left = Math.round(cx - side / 2);
+  let top = Math.round(cy - side / 2);
+  left = Math.max(0, Math.min(left, w - side));
+  top = Math.max(0, Math.min(top, h - side));
+  const out = Buffer.alloc(side * side * 4);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const sx = left + x;
+      const sy = top + y;
+      const si = (sy * w + sx) * 4;
+      const di = (y * side + x) * 4;
+      const r = rgba[si];
+      const g = rgba[si + 1];
+      const b = rgba[si + 2];
+      const a = rgba[si + 3];
+      if (a < 16 || isBg(r, g, b)) {
+        out[di] = CREAM.r;
+        out[di + 1] = CREAM.g;
+        out[di + 2] = CREAM.b;
+        out[di + 3] = 255;
+      } else {
+        out[di] = r;
+        out[di + 1] = g;
+        out[di + 2] = b;
+        out[di + 3] = 255;
+      }
+    }
+  }
+  return { data: out, side, left, top };
 }
 
-function iconSvg({ rounded, scale, detail }) {
-  const bg = rounded
-    ? `<rect width="512" height="512" rx="112" fill="${PAPEL}"/>`
-    : `<rect width="512" height="512" fill="${PAPEL}"/>`;
-  const body = `<g transform="translate(-22 6)">${hand(detail)}</g>`;
-  const group = scale === 1 ? body : `<g transform="translate(256 256) scale(${scale}) translate(-256 -256)">${body}</g>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${bg}${group}</svg>`;
-}
-
-async function png(svg, size, file) {
+async function png(data, width, height, size, file) {
   mkdirSync(dirname(file), { recursive: true });
-  await sharp(Buffer.from(svg)).resize(size, size).png().toFile(file);
+  await sharp(data, { raw: { width, height, channels: 4 } })
+    .resize(size, size, { fit: "fill", kernel: "lanczos3" })
+    .png({ compressionLevel: 9, palette: true, quality: 92, effort: 10 })
+    .toFile(file);
   console.log(file);
 }
 
-const root = process.cwd();
-const isDirect = process.argv[1]?.endsWith("render-brand.mjs");
-if (isDirect) {
-await renderFiles(root);
+function writeIco(images, file) {
+  // PNG-compressed ICO. Width byte 0 means 256, so stay at 16/32/48.
+  const count = images.length;
+  const header = 6 + count * 16;
+  let offset = header;
+  const entries = [];
+  for (const image of images) {
+    entries.push({ image, offset });
+    offset += image.png.length;
+  }
+  const buf = Buffer.alloc(offset);
+  buf.writeUInt16LE(0, 0);
+  buf.writeUInt16LE(1, 2);
+  buf.writeUInt16LE(count, 4);
+  entries.forEach((entry, i) => {
+    const at = 6 + i * 16;
+    buf.writeUInt8(entry.image.size >= 256 ? 0 : entry.image.size, at);
+    buf.writeUInt8(entry.image.size >= 256 ? 0 : entry.image.size, at + 1);
+    buf.writeUInt16LE(1, at + 4);
+    buf.writeUInt16LE(32, at + 6);
+    buf.writeUInt32LE(entry.image.png.length, at + 8);
+    buf.writeUInt32LE(entry.offset, at + 12);
+    entry.image.png.copy(buf, entry.offset);
+  });
+  writeFileSync(file, buf);
 }
 
-async function renderFiles(root) {
-const favicon = iconSvg({ rounded: true, scale: 1, detail: false });
-const rounded = iconSvg({ rounded: true, scale: 1, detail: true });
-const square = iconSvg({ rounded: false, scale: 1, detail: true });
-const maskable = iconSvg({ rounded: false, scale: 0.74, detail: true });
+const root = process.cwd();
+const { data, info } = await sharp(SOURCE).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+const { width: w, height: h } = info;
+const rgba = Buffer.from(data);
 
-writeFileSync(join(root, "src/app/icon.svg"), `${favicon}\n`);
-await png(square, 180, join(root, "src/app/apple-icon.png"));
-await png(rounded, 192, join(root, "public/icons/icon-192.png"));
-await png(rounded, 512, join(root, "public/icons/icon-512.png"));
-await png(maskable, 512, join(root, "public/icons/icon-maskable-512.png"));
+const gold = new Uint8Array(w * h);
+const green = new Uint8Array(w * h);
+const coral = new Uint8Array(w * h);
+const other = new Uint8Array(w * h);
+let minX = w;
+let minY = h;
+let maxX = 0;
+let maxY = 0;
+for (let y = 0; y < h; y++) {
+  for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    const o = i * 4;
+    const r = rgba[o];
+    const g = rgba[o + 1];
+    const b = rgba[o + 2];
+    if (isBg(r, g, b)) continue;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+    if (isCoral(r, g, b)) coral[i] = 1;
+    else if (isGold(r, g, b)) gold[i] = 1;
+    else if (isGreen(r, g, b)) green[i] = 1;
+    else other[i] = 1;
+  }
+}
 
-const iconPng = await sharp(Buffer.from(rounded)).resize(400, 400).png().toBuffer();
+const full = cropSquare(rgba, w, h, { minX, minY, maxX, maxY }, 0.13);
+console.log("full crop", full.side, "from", full.left, full.top, "content", minX, minY, maxX, maxY);
+
+const { labels, best } = components(gold, w, h);
+const coin = new Uint8Array(w * h);
+const spark = new Uint8Array(w * h);
+for (let i = 0; i < gold.length; i++) {
+  if (!gold[i]) continue;
+  if (labels[i] === best) coin[i] = 1;
+  else spark[i] = 1;
+}
+const keepCore = new Uint8Array(w * h);
+for (let i = 0; i < keepCore.length; i++) keepCore[i] = green[i] || coin[i] ? 1 : 0;
+const near = dilate(keepCore, w, h, 2);
+const drop = dilate(coral, w, h, 2);
+const dropSpark = dilate(spark, w, h, 2);
+const small = Buffer.from(rgba);
+let sMinX = w;
+let sMinY = h;
+let sMaxX = 0;
+let sMaxY = 0;
+for (let y = 0; y < h; y++) {
+  for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    const o = i * 4;
+    const keep = keepCore[i] || (other[i] && near[i] && !drop[i] && !dropSpark[i]);
+    if (!keep) {
+      small[o + 3] = 0;
+      continue;
+    }
+    small[o + 3] = 255;
+    if (x < sMinX) sMinX = x;
+    if (y < sMinY) sMinY = y;
+    if (x > sMaxX) sMaxX = x;
+    if (y > sMaxY) sMaxY = y;
+  }
+}
+const sw = sMaxX - sMinX + 1;
+const sh = sMaxY - sMinY + 1;
+const pad = Math.round(Math.max(sw, sh) * 0.06);
+const smallSide = Math.max(sw, sh) + pad * 2;
+const smallBuf = Buffer.alloc(smallSide * smallSide * 4);
+const ox = Math.round((smallSide - sw) / 2) - sMinX;
+const oy = Math.round((smallSide - sh) / 2) - sMinY;
+for (let y = sMinY; y <= sMaxY; y++) {
+  for (let x = sMinX; x <= sMaxX; x++) {
+    const si = (y * w + x) * 4;
+    if (small[si + 3] === 0) continue;
+    const dx = x + ox;
+    const dy = y + oy;
+    const di = (dy * smallSide + dx) * 4;
+    smallBuf[di] = small[si];
+    smallBuf[di + 1] = small[si + 1];
+    smallBuf[di + 2] = small[si + 2];
+    smallBuf[di + 3] = 255;
+  }
+}
+console.log("small crop", smallSide, "content", sMinX, sMinY, sMaxX, sMaxY);
+
+await png(full.data, full.side, full.side, 512, join(root, "public/icons/icon-512.png"));
+await png(full.data, full.side, full.side, 192, join(root, "public/icons/icon-192.png"));
+await png(full.data, full.side, full.side, 180, join(root, "src/app/apple-icon.png"));
+
+const maskCanvas = Buffer.alloc(512 * 512 * 4, 0);
+for (let i = 0; i < maskCanvas.length; i += 4) {
+  maskCanvas[i] = CREAM.r;
+  maskCanvas[i + 1] = CREAM.g;
+  maskCanvas[i + 2] = CREAM.b;
+  maskCanvas[i + 3] = 255;
+}
+const maskArt = await sharp(full.data, { raw: { width: full.side, height: full.side, channels: 4 } })
+  .resize(360, 360, { kernel: "lanczos3" })
+  .png()
+  .toBuffer();
+const maskable = await sharp(maskCanvas, { raw: { width: 512, height: 512, channels: 4 } })
+  .composite([{ input: maskArt, left: 76, top: 76 }])
+  .png({ compressionLevel: 9, palette: true, quality: 92, effort: 10 })
+  .toBuffer();
+writeFileSync(join(root, "public/icons/icon-maskable-512.png"), maskable);
+console.log("public/icons/icon-maskable-512.png");
+
+const mark96 = await sharp(smallBuf, { raw: { width: smallSide, height: smallSide, channels: 4 } })
+  .resize(96, 96, { kernel: "lanczos3" })
+  .png({ compressionLevel: 9, palette: true, quality: 95, effort: 10 })
+  .toBuffer();
+mkdirSync(join(root, "public/brand"), { recursive: true });
+writeFileSync(join(root, "public/brand/mark.png"), mark96);
+console.log("public/brand/mark.png", mark96.length);
+
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><image width="96" height="96" href="data:image/png;base64,${mark96.toString("base64")}"/></svg>\n`;
+writeFileSync(join(root, "src/app/icon.svg"), svg);
+
+const icoImages = [];
+for (const size of [16, 32, 48]) {
+  const pngBuf = await sharp(smallBuf, { raw: { width: smallSide, height: smallSide, channels: 4 } })
+    .resize(size, size, { kernel: "lanczos3" })
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+  icoImages.push({ size, png: pngBuf });
+}
+writeIco(icoImages, join(root, "src/app/favicon.ico"));
+console.log("src/app/favicon.ico");
+
+const iconPng = await sharp(full.data, { raw: { width: full.side, height: full.side, channels: 4 } })
+  .resize(400, 400, { kernel: "lanczos3" })
+  .png()
+  .toBuffer();
 const ogSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
   <rect width="1200" height="630" fill="${PAPEL}"/>
   <rect width="1200" height="18" fill="${EMERALD}"/>
@@ -167,50 +300,7 @@ const ogSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"
   <text x="626" y="488" font-family="Inter" font-weight="600" font-size="24" fill="${TINTA}">Se salda con CoDi</text>
 </svg>`;
 await sharp(Buffer.from(ogSvg))
-  .composite([{ input: iconPng, left: 80, top: 110 }])
-  .png()
+  .composite([{ input: iconPng, left: 90, top: 115 }])
+  .png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 })
   .toFile(join(root, "public/og.png"));
 console.log("public/og.png");
-
-const fingerLiteral = fingers.map((d) => `  "${d}",`).join("\n");
-const grooveLiteral = grooves.map((d) => `  "${d}",`).join("\n");
-const streakLiteral = streaks.map((d) => `  "${d}",`).join("\n");
-const sparkleLiteral = sparkles.map(([x1, y1, x2, y2]) => `  [${x1}, ${y1}, ${x2}, ${y2}],`).join("\n");
-
-writeFileSync(
-  join(root, "src/components/mark-paths.ts"),
-  `/** Cupped palm catching a mango coin. Regenerated by scripts/render-brand.mjs. */
-export const emerald = "${EMERALD}";
-export const emeraldDeep = "${DEEP}";
-export const mango = "${MANGO}";
-export const mangoDeep = "${MANGO_DEEP}";
-export const mangoShadow = "${MANGO_SHADOW}";
-export const coral = "${CORAL}";
-export const cream = "${CREAM}";
-export const tile = "${PAPEL}";
-
-export const placed = "translate(-22 6)";
-export const palmLine = "${palmLine}";
-export const knuckle = { cx: ${knuckle.cx}, cy: ${knuckle.cy}, rx: ${knuckle.rx}, ry: ${knuckle.ry} };
-
-export const fingers = [
-${fingerLiteral}
-] as const;
-
-export const grooves = [
-${grooveLiteral}
-] as const;
-
-export const coin = { cx: ${coin.cx}, cy: ${coin.cy}, r: ${coin.r} };
-export const coinC = "${coinC}";
-
-export const streaks = [
-${streakLiteral}
-] as const;
-
-export const sparkles = [
-${sparkleLiteral}
-] as const;
-`,
-);
-}
