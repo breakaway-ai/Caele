@@ -4,8 +4,9 @@ export type CodiStatus = "none" | "pending" | "processing" | "active" | "error";
 
 export type Profile = {
   id: string;
+  email: string;
   displayName: string;
-  phone10: string;
+  phone10: string | null;
   accountHolderName: string | null;
   clabeLast4: string | null;
   peyBankAccountId: string | null;
@@ -16,32 +17,47 @@ export type Profile = {
 
 export type StoredProfile = Profile & { passwordHash: string | null };
 
-export type Group = {
+export type Person = {
   id: string;
-  name: string;
-  emoji: string;
-  createdBy: string;
+  profileId: string | null;
+  displayName: string;
+  email: string | null;
+  phone10: string | null;
   createdAt: string;
 };
 
-export type Member = {
+export type Friendship = {
+  ownerId: string;
+  personId: string;
+  createdAt: string;
+};
+
+export type Group = {
+  id: string;
+  name: string;
+  createdBy: string;
+  simplifyDebts: boolean;
+  inviteToken: string;
+  createdAt: string;
+};
+
+export type GroupMember = {
   id: string;
   groupId: string;
-  profileId: string | null;
-  displayName: string;
-  phone10: string;
+  personId: string;
   role: "owner" | "member";
   createdAt: string;
 };
 
 export type Expense = {
   id: string;
-  groupId: string;
-  payerMemberId: string;
+  groupId: string | null;
   amountCents: number;
   description: string;
   category: string;
   spentOn: string;
+  notes: string | null;
+  receiptPath: string | null;
   splitMode: SplitMode;
   createdBy: string | null;
   createdAt: string;
@@ -49,69 +65,60 @@ export type Expense = {
   deletedAt: string | null;
 };
 
+export type Payer = {
+  expenseId: string;
+  personId: string;
+  amountCents: number;
+};
+
 export type Share = {
   id: string;
   expenseId: string;
-  memberId: string;
+  personId: string;
   amountCents: number;
   exactCents: number | null;
   percentBps: number | null;
   shareUnits: number | null;
 };
 
-export type Activity = {
+export type PaymentStatus = "pending" | "sent" | "paid" | "expired" | "failed" | "blocked_account";
+
+export type Payment = {
   id: string;
-  groupId: string;
-  actorMemberId: string | null;
-  kind: string;
-  summary: string;
-  createdAt: string;
-};
-
-export type SettlementStatus = "proposed" | "collecting" | "settled" | "cancelled" | "expired";
-
-export type Settlement = {
-  id: string;
-  groupId: string;
-  proposedByMemberId: string;
-  status: SettlementStatus;
-  createdAt: string;
-  expiresAt: string;
-  settledAt: string | null;
-};
-
-export type Approval = {
-  settlementId: string;
-  memberId: string;
-  status: "pending" | "approved" | "rejected";
-  channel: "web" | "whatsapp" | "auto" | null;
-  decidedAt: string | null;
-};
-
-export type TransferStatus = "pending" | "sent" | "paid" | "expired" | "failed" | "blocked_account";
-
-export type Transfer = {
-  id: string;
-  settlementId: string;
-  debtorMemberId: string;
-  creditorMemberId: string;
+  groupId: string | null;
+  debtorPersonId: string;
+  creditorPersonId: string;
   amountCents: number;
   chargeCents: number;
-  status: TransferStatus;
+  method: "codi" | "cash";
+  intent: "pay" | "request";
+  status: PaymentStatus;
+  createdBy: string | null;
   peyTransactionId: string | null;
   peyCodiId: string | null;
   peyQrId: string | null;
   qrImage: string | null;
-  qrToken: string | null;
+  qrString: string | null;
   numRef: string;
   bankAccountId: string | null;
   expiresAt: string | null;
   paidAt: string | null;
   trackingKey: string | null;
   failure: string | null;
+  createdAt: string;
 };
 
-export type PeyEvent = {
+export type Activity = {
+  id: string;
+  groupId: string | null;
+  actorPersonId: string | null;
+  kind: string;
+  summary: string;
+  visiblePersonIds: string[];
+  createdAt: string;
+};
+
+export type PeyEventRow = {
   webhookId: string;
   type: string;
   payload: unknown;
@@ -120,94 +127,78 @@ export type PeyEvent = {
   createdAt: string;
 };
 
-export type BotMessage = {
-  id: string;
-  phone10: string;
-  direction: "in" | "out";
-  body: string;
-  waMessageId: string | null;
-  createdAt: string;
-};
-
-export type BotDraft = {
-  phone10: string;
-  groupId: string | null;
-  amountCents: number | null;
-  description: string | null;
-  participants: string[];
-  category: string;
-  spentOn: string;
-  updatedAt: string;
-};
-
 export type Db = {
-  version: 1;
+  version: 2;
   profiles: StoredProfile[];
+  people: Person[];
+  friendships: Friendship[];
   groups: Group[];
-  members: Member[];
+  members: GroupMember[];
   expenses: Expense[];
+  payers: Payer[];
   shares: Share[];
+  payments: Payment[];
   activity: Activity[];
-  settlements: Settlement[];
-  approvals: Approval[];
-  transfers: Transfer[];
-  events: PeyEvent[];
-  messages: BotMessage[];
-  drafts: BotDraft[];
+  events: PeyEventRow[];
 };
 
 export type Repo = {
   profile(id: string): Promise<Profile | null>;
+  profileByEmail(email: string): Promise<Profile | null>;
   profileByPhone(phone10: string): Promise<Profile | null>;
   profileByBank(peyBankAccountId: string): Promise<Profile | null>;
-  verifyPassword(phone10: string, password: string): Promise<Profile | null>;
+  verifyPassword(email: string, password: string): Promise<Profile | null>;
   insertProfile(profile: StoredProfile): Promise<void>;
   updateProfile(id: string, patch: Partial<Profile>): Promise<void>;
-  linkMembers(profileId: string, phone10: string): Promise<void>;
+
+  person(id: string): Promise<Person | null>;
+  personByProfile(profileId: string): Promise<Person | null>;
+  personByEmail(email: string): Promise<Person | null>;
+  personByPhone(phone10: string): Promise<Person | null>;
+  people(ids: string[]): Promise<Person[]>;
+  insertPerson(person: Person): Promise<void>;
+  updatePerson(id: string, patch: Partial<Person>): Promise<void>;
+  mergePeople(fromId: string, intoId: string): Promise<void>;
+
+  friendships(ownerId: string): Promise<Friendship[]>;
+  friendOwners(personId: string): Promise<Friendship[]>;
+  insertFriendship(row: Friendship): Promise<void>;
 
   group(id: string): Promise<Group | null>;
-  groupsForProfile(profileId: string): Promise<Group[]>;
-  groupsForPhone(phone10: string): Promise<Group[]>;
-  insertGroup(group: Group, owner: Member): Promise<void>;
+  groupByInvite(token: string): Promise<Group | null>;
+  groupsForPerson(personId: string): Promise<Group[]>;
+  insertGroup(group: Group, owner: GroupMember): Promise<void>;
+  updateGroup(group: Group): Promise<void>;
 
-  members(groupId: string): Promise<Member[]>;
-  member(id: string): Promise<Member | null>;
-  insertMember(member: Member): Promise<void>;
+  members(groupId: string): Promise<GroupMember[]>;
+  membershipsForPerson(personId: string): Promise<GroupMember[]>;
+  memberInGroup(groupId: string, personId: string): Promise<GroupMember | null>;
+  insertMember(member: GroupMember): Promise<void>;
 
-  expenses(groupId: string): Promise<Expense[]>;
+  expensesInGroups(groupIds: string[]): Promise<Expense[]>;
+  expensesLooseFor(personId: string): Promise<Expense[]>;
   expense(id: string): Promise<Expense | null>;
+  payersFor(expenseIds: string[]): Promise<Payer[]>;
   sharesFor(expenseIds: string[]): Promise<Share[]>;
-  insertExpense(expense: Expense, shares: Share[], activity: Activity): Promise<void>;
-  replaceExpense(expense: Expense, shares: Share[], activity: Activity): Promise<void>;
+  insertExpense(expense: Expense, payers: Payer[], shares: Share[], activity: Activity): Promise<void>;
+  replaceExpense(expense: Expense, payers: Payer[], shares: Share[], activity: Activity): Promise<void>;
   softDeleteExpense(id: string, activity: Activity): Promise<void>;
+
+  paymentsForGroups(groupIds: string[]): Promise<Payment[]>;
+  paymentsLooseFor(personId: string): Promise<Payment[]>;
+  payment(id: string): Promise<Payment | null>;
+  paymentByTransaction(transactionId: string): Promise<Payment | null>;
+  paymentByQr(qrId: string): Promise<Payment | null>;
+  insertPayment(payment: Payment): Promise<void>;
+  updatePayment(payment: Payment): Promise<void>;
+
+  activityFor(personId: string, limit: number): Promise<Activity[]>;
   insertActivity(activity: Activity): Promise<void>;
 
-  activityFor(groupIds: string[], limit: number): Promise<Activity[]>;
-
-  openSettlement(groupId: string): Promise<Settlement | null>;
-  settlement(id: string): Promise<Settlement | null>;
-  settlements(groupId: string): Promise<Settlement[]>;
-  insertSettlement(settlement: Settlement, approvals: Approval[], transfers: Transfer[], activity: Activity): Promise<void>;
-  updateSettlement(settlement: Settlement): Promise<void>;
-  approvals(settlementId: string): Promise<Approval[]>;
-  setApproval(approval: Approval): Promise<void>;
-  transfers(settlementId: string): Promise<Transfer[]>;
-  transfersForGroups(groupIds: string[]): Promise<Transfer[]>;
-  transfer(id: string): Promise<Transfer | null>;
-  transferByTransaction(transactionId: string): Promise<Transfer | null>;
-  transferByQr(qrId: string): Promise<Transfer | null>;
-  updateTransfer(transfer: Transfer): Promise<void>;
-
-  recordEvent(event: PeyEvent): Promise<boolean>;
+  recordEvent(event: PeyEventRow): Promise<boolean>;
   forgetEvent(webhookId: string): Promise<void>;
   noteEvent(webhookId: string, note: string): Promise<void>;
 
-  messages(phone10: string, limit: number): Promise<BotMessage[]>;
-  insertMessage(message: BotMessage): Promise<void>;
-  hasMessage(waMessageId: string): Promise<boolean>;
-  draft(phone10: string): Promise<BotDraft | null>;
-  saveDraft(draft: BotDraft): Promise<void>;
-  clearDraft(phone10: string): Promise<void>;
-
-  resetDemo(): Promise<void>;
+  saveReceipt(id: string, bytes: Uint8Array, contentType: string): Promise<string>;
+  readReceipt(path: string): Promise<{ bytes: Uint8Array; contentType: string } | null>;
 };

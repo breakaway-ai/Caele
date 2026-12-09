@@ -1,191 +1,269 @@
 "use client";
 
 import { useState } from "react";
+import { useActionState } from "react";
+import { Loader2 } from "lucide-react";
 import { CATEGORIES } from "@/lib/domain/categories";
-import { formatMXN, parsePesos } from "@/lib/domain/money";
-import { computeShares, SplitError, type SplitMode } from "@/lib/domain/split";
-import { todayMX } from "@/lib/domain/time";
-import { saveExpenseAction } from "@/server/actions";
-import { Submit } from "./submit";
+import type { SplitMode } from "@/lib/domain/split";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "cn";
 
-type Person = { id: string; name: string };
+export type ExpensePerson = { id: string; name: string };
+
+export type ExpenseInitial = {
+  description: string;
+  amount: string;
+  category: string;
+  spentOn: string;
+  notes: string;
+  mode: SplitMode;
+  involved: string[];
+  payers: { id: string; amount: string }[];
+  values: Record<string, string>;
+};
+
+const modes: { id: SplitMode; label: string }[] = [
+  { id: "equal", label: "Igual" },
+  { id: "exact", label: "Montos" },
+  { id: "percent", label: "%" },
+  { id: "shares", label: "Partes" },
+];
 
 export function ExpenseForm({
+  people,
+  meId,
+  action,
+  initial,
+  submitLabel,
   groupId,
-  members,
-  yourMemberId,
-  expense,
-  initialShares,
+  receiptHref,
 }: {
-  groupId: string;
-  members: Person[];
-  yourMemberId: string;
-  expense?: {
-    id: string;
-    payerMemberId: string;
-    amountCents: number;
-    description: string;
-    category: string;
-    spentOn: string;
-    splitMode: SplitMode;
-  };
-  initialShares?: { memberId: string; exactCents: number | null; percentBps: number | null; shareUnits: number | null }[];
+  people: ExpensePerson[];
+  meId: string;
+  action: (state: { error: string }, formData: FormData) => Promise<{ error: string }>;
+  initial: ExpenseInitial;
+  submitLabel: string;
+  groupId: string | null;
+  receiptHref?: string | null;
 }) {
-  const [mode, setMode] = useState<SplitMode>(expense?.splitMode ?? "equal");
-  const [selected, setSelected] = useState<string[]>(
-    initialShares?.map((share) => share.memberId) ?? members.map((member) => member.id),
+  const [state, formAction, pending] = useActionState(action, { error: "" });
+  const [description, setDescription] = useState(initial.description);
+  const [amount, setAmount] = useState(initial.amount);
+  const [category, setCategory] = useState(initial.category);
+  const [spentOn, setSpentOn] = useState(initial.spentOn);
+  const [notes, setNotes] = useState(initial.notes);
+  const [mode, setMode] = useState<SplitMode>(initial.mode);
+  const [involved, setInvolved] = useState<string[]>(initial.involved.length ? initial.involved : people.map((person) => person.id));
+  const [multi, setMulti] = useState(initial.payers.length > 1);
+  const [payerId, setPayerId] = useState(initial.payers[0]?.id ?? meId);
+  const [payerAmounts, setPayerAmounts] = useState<Record<string, string>>(
+    Object.fromEntries(initial.payers.map((payer) => [payer.id, payer.amount])),
   );
-  const [amount, setAmount] = useState(expense ? (expense.amountCents / 100).toFixed(2) : "");
-  const [exact, setExact] = useState<Record<string, string>>(() =>
-    Object.fromEntries((initialShares ?? []).map((share) => [share.memberId, share.exactCents != null ? (share.exactCents / 100).toFixed(2) : ""])),
-  );
-  const [percent, setPercent] = useState<Record<string, string>>(() =>
-    Object.fromEntries((initialShares ?? []).map((share) => [share.memberId, share.percentBps != null ? String(share.percentBps / 100) : ""])),
-  );
-  const [weights, setWeights] = useState<Record<string, string>>(() =>
-    Object.fromEntries((initialShares ?? []).map((share) => [share.memberId, share.shareUnits != null ? String(share.shareUnits) : "1"])),
-  );
+  const [values, setValues] = useState<Record<string, string>>(initial.values);
+  const [scan, setScan] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
 
-  const parts = selected.map((memberId) => ({
-    memberId,
-    exactCents: mode === "exact" ? (parsePesos(exact[memberId] ?? "") ?? undefined) : undefined,
-    percent: mode === "percent" ? Number(percent[memberId] ?? "") : undefined,
-    shares: mode === "shares" ? Number(weights[memberId] ?? "0") : undefined,
-  }));
+  function toggle(list: string[], id: string, on: boolean) {
+    const next = on ? [...new Set([...list, id])] : list.filter((item) => item !== id);
+    return next;
+  }
 
-  const cents = parsePesos(amount);
-  let preview: { error: string; rows: { memberId: string; amountCents: number }[] };
-  if (cents === null || cents <= 0 || selected.length === 0) {
-    preview = { error: "", rows: [] };
-  } else {
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    setScanning(true);
+    setScan(null);
+    const body = new FormData();
+    body.set("image", file);
     try {
-      preview = { error: "", rows: computeShares(cents, mode, parts) };
-    } catch (error) {
-      preview = { error: error instanceof SplitError ? error.message : "Revisa la división.", rows: [] };
+      const res = await fetch("/api/recibos", { method: "POST", body });
+      const json = (await res.json()) as {
+        error?: string;
+        amount?: string;
+        description?: string;
+        category?: string;
+        spentOn?: string | null;
+        notes?: string | null;
+      };
+      if (json.amount) setAmount(json.amount);
+      if (json.description) setDescription(json.description);
+      if (json.category) setCategory(json.category);
+      if (json.spentOn) setSpentOn(json.spentOn);
+      if (json.notes) setNotes(json.notes);
+      setScan(json.error ?? "Leímos el ticket. Revisa el monto antes de guardar.");
+    } catch {
+      setScan("No pudimos leer la foto. Llena el gasto a mano.");
+    } finally {
+      setScanning(false);
     }
   }
 
-  function toggle(id: string) {
-    setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
-  }
-
   return (
-    <form action={saveExpenseAction} className="grid gap-4">
-      <input type="hidden" name="groupId" value={groupId} />
-      {expense ? <input type="hidden" name="expenseId" value={expense.id} /> : null}
+    <form action={formAction} className="flex flex-col gap-5">
+      {groupId ? <input type="hidden" name="groupId" value={groupId} /> : null}
       <input type="hidden" name="mode" value={mode} />
-      <input type="hidden" name="parts" value={JSON.stringify(parts)} />
+      {state.error ? (
+        <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive" role="alert">
+          {state.error}
+        </p>
+      ) : null}
 
-      <label className="label">
-        ¿Qué fue?
-        <input className="field" name="description" required maxLength={80} defaultValue={expense?.description} placeholder="Tacos, renta, Uber…" />
-      </label>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="label">
-          Monto
-          <input className="field" name="amount" inputMode="decimal" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="450.00" />
-        </label>
-        <label className="label">
-          Fecha
-          <input className="field" type="date" name="spentOn" required defaultValue={expense?.spentOn ?? todayMX()} />
-        </label>
+      <div className="rounded-2xl border border-dashed bg-card p-4">
+        <Label htmlFor="receipt">Foto del ticket</Label>
+        <p className="mt-1 mb-3 text-sm text-muted-foreground">
+          Si la lectura con IA está activa, llena el monto y la descripción. Si no, la foto se guarda con el gasto.
+        </p>
+        <Input
+          id="receipt"
+          name="receipt"
+          type="file"
+          accept="image/*"
+          onChange={(event) => void onFile(event.target.files?.[0])}
+        />
+        {scanning ? (
+          <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" /> Leyendo el ticket…
+          </p>
+        ) : null}
+        {scan ? <p className="mt-2 text-sm">{scan}</p> : null}
+        {receiptHref ? (
+          <a className="mt-2 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline" href={receiptHref}>
+            Ver recibo guardado
+          </a>
+        ) : null}
       </div>
-      <label className="label">
-        Categoría
-        <select className="field" name="category" defaultValue={expense?.category ?? "comida"}>
-          {CATEGORIES.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="label">
-        ¿Quién pagó?
-        <select className="field" name="payerMemberId" defaultValue={expense?.payerMemberId ?? yourMemberId}>
-          {members.map((member) => (
-            <option key={member.id} value={member.id}>
-              {member.name}
-            </option>
-          ))}
-        </select>
-      </label>
 
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-bold">¿Cómo se parte?</legend>
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ["equal", "Igual"],
-              ["exact", "Montos"],
-              ["percent", "Porcentaje"],
-              ["shares", "Partes"],
-            ] as const
-          ).map(([value, label]) => (
-            <button key={value} type="button" className="chip" aria-pressed={mode === value} onClick={() => setMode(value)}>
-              {label}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-2 sm:col-span-2">
+          <Label htmlFor="description">Descripción</Label>
+          <Input id="description" name="description" value={description} onChange={(event) => setDescription(event.target.value)} required />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="amount">Monto (MXN)</Label>
+          <Input id="amount" name="amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} required />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="spentOn">Fecha</Label>
+          <Input id="spentOn" name="spentOn" type="date" value={spentOn} onChange={(event) => setSpentOn(event.target.value)} required />
+        </div>
+        <div className="flex flex-col gap-2 sm:col-span-2">
+          <Label htmlFor="category">Categoría</Label>
+          <select
+            id="category"
+            name="category"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+            className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm"
+          >
+            {CATEGORIES.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-2 sm:col-span-2">
+          <Label htmlFor="notes">Nota</Label>
+          <Textarea id="notes" name="notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Opcional" />
+        </div>
+      </div>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="text-sm font-medium">¿Quién pagó?</legend>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={multi} onChange={(event) => setMulti(event.target.checked)} />
+          Varias personas
+        </label>
+        {multi ? (
+          people.map((person) => (
+            <label key={person.id} className="grid grid-cols-[1fr_8rem] items-center gap-2 text-sm">
+              <span>{person.name}</span>
+              <Input
+                name={`payerAmount_${person.id}`}
+                inputMode="decimal"
+                placeholder="0.00"
+                aria-label={`Monto que pagó ${person.name}`}
+                value={payerAmounts[person.id] ?? ""}
+                onChange={(event) => setPayerAmounts({ ...payerAmounts, [person.id]: event.target.value })}
+              />
+            </label>
+          ))
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {people.map((person) => (
+              <button
+                key={person.id}
+                type="button"
+                aria-pressed={payerId === person.id}
+                onClick={() => setPayerId(person.id)}
+                className={cn(
+                  "rounded-full border px-3 py-2 text-sm font-medium",
+                  payerId === person.id ? "border-primary bg-primary text-primary-foreground" : "bg-card",
+                )}
+              >
+                {person.name}
+              </button>
+            ))}
+            <input type="hidden" name="payerId" value={payerId} />
+          </div>
+        )}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="text-sm font-medium">¿Cómo se parte?</legend>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Modo de división">
+          {modes.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="radio"
+              aria-checked={mode === item.id}
+              onClick={() => setMode(item.id)}
+              className={cn(
+                "rounded-full border px-3 py-2 text-sm font-medium",
+                mode === item.id ? "border-primary bg-primary text-primary-foreground" : "bg-card",
+              )}
+            >
+              {item.label}
             </button>
           ))}
         </div>
+        <div className="flex flex-col gap-2">
+          {people.map((person) => {
+            const on = involved.includes(person.id);
+            return (
+              <div key={person.id} className="grid grid-cols-[auto_1fr_7rem] items-center gap-2">
+                <input
+                  type="checkbox"
+                  name={`in_${person.id}`}
+                  checked={on}
+                  aria-label={`Incluir a ${person.name}`}
+                  onChange={(event) => setInvolved(toggle(involved, person.id, event.target.checked))}
+                />
+                <span className="text-sm">{person.name}</span>
+                {mode !== "equal" ? (
+                  <Input
+                    name={`${mode}_${person.id}`}
+                    inputMode="decimal"
+                    disabled={!on}
+                    aria-label={mode === "percent" ? `Porcentaje de ${person.name}` : mode === "shares" ? `Partes de ${person.name}` : `Monto de ${person.name}`}
+                    value={values[`${mode}_${person.id}`] ?? ""}
+                    onChange={(event) => setValues({ ...values, [`${mode}_${person.id}`]: event.target.value })}
+                  />
+                ) : (
+                  <span className="text-right text-xs text-muted-foreground">{on ? "parte igual" : "fuera"}</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </fieldset>
 
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-bold">¿Entre quiénes?</legend>
-        {members.map((member) => {
-          const on = selected.includes(member.id);
-          return (
-            <div key={member.id} className="flex items-center gap-2">
-              <button type="button" className="chip" aria-pressed={on} onClick={() => toggle(member.id)}>
-                {member.name}
-              </button>
-              {on && mode === "exact" ? (
-                <input
-                  className="field"
-                  inputMode="decimal"
-                  aria-label={`Monto de ${member.name}`}
-                  value={exact[member.id] ?? ""}
-                  onChange={(event) => setExact({ ...exact, [member.id]: event.target.value })}
-                  placeholder="0.00"
-                />
-              ) : null}
-              {on && mode === "percent" ? (
-                <input
-                  className="field"
-                  inputMode="decimal"
-                  aria-label={`Porcentaje de ${member.name}`}
-                  value={percent[member.id] ?? ""}
-                  onChange={(event) => setPercent({ ...percent, [member.id]: event.target.value })}
-                  placeholder="%"
-                />
-              ) : null}
-              {on && mode === "shares" ? (
-                <input
-                  className="field"
-                  inputMode="numeric"
-                  aria-label={`Partes de ${member.name}`}
-                  value={weights[member.id] ?? "1"}
-                  onChange={(event) => setWeights({ ...weights, [member.id]: event.target.value })}
-                  placeholder="1"
-                />
-              ) : null}
-            </div>
-          );
-        })}
-      </fieldset>
-
-      <div className="card p-3">
-        <p className="text-sm font-bold">Así quedaría</p>
-        {preview.error ? <p className="mt-1 text-sm text-bugambilia-deep">{preview.error}</p> : null}
-        <ul className="mt-2 grid gap-1 text-sm">
-          {preview.rows.map((row) => (
-            <li key={row.memberId} className="flex justify-between">
-              <span>{members.find((member) => member.id === row.memberId)?.name}</span>
-              <span className="font-bold">{formatMXN(row.amountCents)}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <Submit className="btn btn-primary btn-block">{expense ? "Guardar cambios" : "Apuntar gasto"}</Submit>
+      <Button type="submit" disabled={pending} className="h-11">
+        {pending ? "Guardando…" : submitLabel}
+      </Button>
     </form>
   );
 }

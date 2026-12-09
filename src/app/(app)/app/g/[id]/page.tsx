@@ -1,17 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/current";
-import { formatMXN } from "@/lib/domain/money";
-import { formatDay } from "@/lib/domain/time";
 import { categoryLabel } from "@/lib/domain/categories";
-import { AppError, db } from "@/lib/service/common";
-import { groupDetail } from "@/lib/service/groups";
-import { addMemberAction, deleteExpenseAction, proposeAction } from "@/server/actions";
-import { ConfirmSubmit } from "@/components/confirm-submit";
-import { Avatar, ErrorNote } from "@/components/ui";
-import { Submit } from "@/components/submit";
+import { formatDay } from "@/lib/domain/time";
+import { formatMXN } from "@/lib/domain/money";
+import { AppError } from "@/lib/service/common";
+import { groupDetail } from "@/lib/service/home";
+import { appUrl } from "@/lib/env";
+import { CopyButton } from "@/components/copy-button";
+import { Money } from "@/components/money";
+import { SimplifySwitch } from "@/components/simplify-switch";
+import { Button } from "@/components/ui/button";
+import { addMemberAction, deleteExpenseAction } from "@/server/actions";
+import { MemberForm } from "./member-form";
 
-export default async function GrupoPage({
+export default async function GroupPage({
   params,
   searchParams,
 }: {
@@ -21,130 +24,125 @@ export default async function GrupoPage({
   const { id } = await params;
   const query = await searchParams;
   const profile = await requireProfile();
-  let detail;
+  let data;
   try {
-    detail = await groupDetail(profile, id);
+    data = await groupDetail(profile, id);
   } catch (error) {
     if (error instanceof AppError) notFound();
     throw error;
   }
-  const history = (await db().settlements(id)).filter((item) => item.status === "settled" || item.status === "cancelled");
+  const { group, people, expenses } = data;
+  const card = data.card ?? { plan: [], yourCents: 0, people };
+  const me = data.me;
+  const name = (personId: string) => people.find((person) => person.id === personId)?.displayName ?? "Alguien";
 
   return (
-    <div className="grid gap-4">
+    <div className="flex flex-col gap-6">
       <div>
-        <p className="text-2xl">{detail.group.emoji}</p>
-        <h1 className="display text-4xl">{detail.group.name}</h1>
+        <Link href="/app/grupos" className="text-sm text-muted-foreground">
+          ← Grupos
+        </Link>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{group.name}</h1>
+        <p className={card.yourCents === 0 ? "text-sm text-muted-foreground" : card.yourCents > 0 ? "text-sm text-primary" : "text-sm text-rose-700 dark:text-rose-300"}>
+          {card.yourCents > 0 ? `Te deben ${formatMXN(card.yourCents)}` : card.yourCents < 0 ? `Debes ${formatMXN(-card.yourCents)}` : "Estás a mano en este grupo."}
+        </p>
       </div>
-      <ErrorNote error={query.error} />
+      {query.error ? (
+        <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+          {query.error}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <CopyButton value={`${appUrl()}/unirse/${group.inviteToken}`} label="Copiar enlace de invitación" />
+        <Button className="h-11" render={<Link href={`/app/g/${group.id}/gasto`} />}>
+          Agregar gasto
+        </Button>
+      </div>
+      <SimplifySwitch groupId={group.id} checked={group.simplifyDebts} />
 
-      <section className="cuenta">
-        <div className="grid gap-2 p-4">
-          <h2 className="font-extrabold">Saldos</h2>
-          {detail.balances.map((row) => (
-            <p key={row.memberId} className="flex justify-between text-sm">
-              <span>{row.name.split(" ")[0]}</span>
-              <span className={row.cents < 0 ? "font-extrabold text-bugambilia-deep" : row.cents > 0 ? "font-extrabold text-jade" : "text-tinta-suave"}>
-                {row.cents === 0 ? "a mano" : row.cents < 0 ? `debe ${formatMXN(-row.cents)}` : `le deben ${formatMXN(row.cents)}`}
-              </span>
-            </p>
-          ))}
-          {detail.plan.length > 0 ? (
-            <ul className="mt-2 grid gap-1 border-t border-dashed border-linea pt-2 text-sm">
-              {detail.plan.map((row) => (
-                <li key={`${row.fromId}-${row.toId}`}>
-                  {row.fromName.split(" ")[0]} le paga {formatMXN(row.amountCents)} a {row.toName.split(" ")[0]}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-tinta-suave">Este grupo ya está a mano.</p>
-          )}
-          {detail.open ? (
-            <Link className="btn btn-limon mt-2" href={`/app/g/${id}/resolucion/${detail.open.id}`}>
-              Ver resolución
-            </Link>
-          ) : detail.plan.length > 0 ? (
-            <form action={proposeAction}>
-              <input type="hidden" name="groupId" value={id} />
-              <Submit className="btn btn-primary btn-block">Proponer resolución</Submit>
-            </form>
-          ) : null}
-        </div>
-      </section>
-
-      <section className="grid gap-2">
-        <div className="flex items-center justify-between">
-          <h2 className="font-extrabold">Gastos</h2>
-          <Link className="btn btn-noche" href={`/app/g/${id}/gasto`}>
-            Apuntar
-          </Link>
-        </div>
-        {detail.expenses.length === 0 ? <p className="text-sm text-tinta-suave">Todavía no hay gastos.</p> : null}
-        <ul className="grid gap-2">
-          {detail.expenses.map((expense) => (
-            <li key={expense.id} className="card p-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-extrabold">{expense.description}</p>
-                  <p className="text-xs text-tinta-suave">
-                    {categoryLabel(expense.category)} · {formatDay(expense.spentOn)} · pagó {expense.payerName.split(" ")[0]}
+      <section className="flex flex-col gap-2">
+        <h2 className="font-semibold">{group.simplifyDebts ? "Para quedar a mano" : "Deudas de cada gasto"}</h2>
+        {card.plan.length === 0 ? (
+          <p className="rounded-2xl border border-dashed px-4 py-6 text-sm text-muted-foreground">Nadie le debe a nadie. Cuando haya un gasto, aparece aquí.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {card.plan.map((transfer) => {
+              const href = `/app/saldar?group=${group.id}&from=${transfer.fromId}&to=${transfer.toId}`;
+              return (
+                <li key={`${transfer.fromId}-${transfer.toId}`} className="rounded-2xl border bg-card px-4 py-3">
+                  <p className="text-sm">
+                    <span className="font-medium">{name(transfer.fromId)}</span>
+                    <span className="text-muted-foreground"> le debe a </span>
+                    <span className="font-medium">{name(transfer.toId)}</span>
                   </p>
-                </div>
-                <p className="figure text-lg">{formatMXN(expense.amountCents)}</p>
-              </div>
-              <div className="mt-2 flex gap-3 text-sm font-bold">
-                <Link href={`/app/g/${id}/gasto/${expense.id}`}>Editar</Link>
-                <ConfirmSubmit
-                  action={deleteExpenseAction}
-                  message={`¿Borrar ${expense.description}?`}
-                  fields={{ expenseId: expense.id }}
-                  className="cursor-pointer border-0 bg-transparent p-0 font-bold text-bugambilia-deep"
-                >
-                  Borrar
-                </ConfirmSubmit>
-              </div>
-            </li>
-          ))}
-        </ul>
+                  <p className="text-lg font-semibold tabular-nums">
+                    <Money cents={transfer.amountCents} />
+                  </p>
+                  {transfer.fromId === me.id || transfer.toId === me.id ? (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {transfer.fromId === me.id ? (
+                        <Button size="sm" render={<Link href={href} />}>
+                          Pagar con CoDi
+                        </Button>
+                      ) : (
+                        <Button size="sm" render={<Link href={href} />}>
+                          Cobrar con CoDi
+                        </Button>
+                      )}
+                      <Button size="sm" variant="outline" render={<Link href={`${href}&cash=1`} />}>
+                        Efectivo
+                      </Button>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
-      <section className="grid gap-2">
-        <h2 className="font-extrabold">Personas</h2>
-        <ul className="grid gap-2">
-          {detail.members.map((member) => (
-            <li key={member.id} className="flex items-center gap-3">
-              <Avatar name={member.displayName} seed={member.phone10} />
-              <div>
-                <p className="font-bold">{member.displayName}</p>
-                <p className="text-xs text-tinta-suave">{member.profileId ? "Tiene cuenta" : "Solo WhatsApp"}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <form action={addMemberAction} className="card grid gap-2 p-3">
-          <input type="hidden" name="groupId" value={id} />
-          <p className="text-sm font-extrabold">Sumar a alguien</p>
-          <input className="field" name="name" required placeholder="Nombre" />
-          <input className="field" name="phone" required inputMode="tel" placeholder="Celular a 10 dígitos" />
-          <Submit className="btn btn-ghost">Agregar</Submit>
-        </form>
-      </section>
-
-      {history.length > 0 ? (
-        <section>
-          <h2 className="font-extrabold">Resoluciones pasadas</h2>
-          <ul className="mt-2 grid gap-1 text-sm">
-            {history.map((item) => (
-              <li key={item.id}>
-                <Link href={`/app/g/${id}/resolucion/${item.id}`}>
-                  {item.status === "settled" ? "Saldada" : "Cancelada"} · {formatDay(item.createdAt.slice(0, 10))}
+      <section className="flex flex-col gap-2">
+        <h2 className="font-semibold">Gastos</h2>
+        {expenses.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Todavía no hay gastos.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {expenses.map((expense) => (
+              <li key={expense.id} className="flex items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3">
+                <Link href={`/app/g/${group.id}/gasto/${expense.id}`} className="min-w-0">
+                  <span className="block truncate font-medium">{expense.description}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {categoryLabel(expense.category)} · {formatDay(expense.spentOn)}
+                  </span>
                 </Link>
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold tabular-nums">
+                    <Money cents={expense.amountCents} />
+                  </span>
+                  <form action={deleteExpenseAction.bind(null, expense.id, `/app/g/${group.id}`)}>
+                    <Button type="submit" variant="ghost" size="sm">
+                      Borrar
+                    </Button>
+                  </form>
+                </div>
               </li>
             ))}
           </ul>
-        </section>
-      ) : null}
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-semibold">Personas</h2>
+        <ul className="flex flex-wrap gap-2">
+          {people.map((person) => (
+            <li key={person.id} className="rounded-full border bg-card px-3 py-1.5 text-sm">
+              {person.displayName}
+              {!person.profileId ? <span className="text-muted-foreground"> · sin cuenta</span> : null}
+            </li>
+          ))}
+        </ul>
+        <MemberForm action={addMemberAction.bind(null, group.id)} />
+      </section>
     </div>
   );
 }

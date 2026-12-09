@@ -8,11 +8,19 @@ export type PayableCharge = {
   amountCents: number;
   bankAccountId?: string | null;
   trackingKey?: string | null;
+  paymentId?: string | null;
 };
 
 /** The JSON body pey would POST when this charge is paid. */
 export function paymentPayload(charge: PayableCharge): Record<string, unknown> {
-  const metadata = charge.trackingKey ? { trackingKey: charge.trackingKey, externalMetadata: {} } : undefined;
+  const external = charge.paymentId ? { paymentId: charge.paymentId } : {};
+  const metadata =
+    charge.trackingKey || charge.paymentId
+      ? {
+          ...(charge.trackingKey ? { trackingKey: charge.trackingKey } : {}),
+          externalMetadata: external,
+        }
+      : undefined;
   if (charge.kind === "pn") {
     if (!charge.transactionId) throw new Error("El cobro push no tiene identificador");
     return {

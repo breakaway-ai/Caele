@@ -1,9 +1,7 @@
-import { Shell } from "@/components/shell";
 import { requireProfile } from "@/lib/auth/current";
-
-export const dynamic = "force-dynamic";
+import { AppShell } from "@/components/app-shell";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const profile = await requireProfile();
-  return <Shell profile={profile}>{children}</Shell>;
+  return <AppShell name={profile.displayName}>{children}</AppShell>;
 }

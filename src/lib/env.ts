@@ -1,6 +1,5 @@
 export type DataMode = "mock" | "supabase";
 export type PeyMode = "live" | "mock";
-export type WhatsAppMode = "live" | "mock";
 
 function present(key: string): string | undefined {
   const value = process.env[key];
@@ -13,10 +12,6 @@ export function dataMode(): DataMode {
 
 export function peyMode(): PeyMode {
   return present("PEY_MODE") === "live" ? "live" : "mock";
-}
-
-export function whatsAppMode(): WhatsAppMode {
-  return present("WHATSAPP_MODE") === "live" ? "live" : "mock";
 }
 
 export function sessionSecret(): string {
@@ -57,10 +52,13 @@ export function requirePeyApiKey(): string {
   return key;
 }
 
+const MOCK_WEBHOOK_SECRET = "whsec_dGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtMDAwMQ==";
+
 export function requirePeyWebhookSecret(): string {
   const secret = present("PEY_WEBHOOK_SECRET");
-  if (!secret) throw new Error("Falta PEY_WEBHOOK_SECRET.");
-  return secret;
+  if (secret) return secret;
+  if (peyMode() === "mock") return MOCK_WEBHOOK_SECRET;
+  throw new Error("Falta PEY_WEBHOOK_SECRET.");
 }
 
 export function requireSupabase() {
@@ -71,24 +69,4 @@ export function requireSupabase() {
     throw new Error("Faltan NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY o SUPABASE_SERVICE_ROLE_KEY.");
   }
   return { url, anonKey, serviceRoleKey };
-}
-
-export function whatsAppConfig(): {
-  token: string;
-  phoneNumberId: string;
-  graphVersion: string;
-} | null {
-  if (whatsAppMode() !== "live") return null;
-  const token = present("WHATSAPP_TOKEN");
-  const phoneNumberId = present("WHATSAPP_PHONE_NUMBER_ID");
-  if (!token || !phoneNumberId) return null;
-  return {
-    token,
-    phoneNumberId,
-    graphVersion: present("WHATSAPP_GRAPH_VERSION") ?? "v25.0",
-  };
-}
-
-export function metaAppSecret(): string | null {
-  return present("WHATSAPP_APP_SECRET") ?? present("META_APP_SECRET") ?? null;
 }

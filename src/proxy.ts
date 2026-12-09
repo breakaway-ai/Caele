@@ -3,23 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { dataMode } from "@/lib/env";
 import { readSessionToken, SESSION_COOKIE } from "@/lib/auth/session";
 
-const PUBLIC = new Set(["/", "/entrar", "/privacidad"]);
-
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (dataMode() === "mock") {
     const userId = await readSessionToken(request.cookies.get(SESSION_COOKIE)?.value);
-    if (!userId && pathname.startsWith("/app")) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/entrar";
-      return NextResponse.redirect(url);
-    }
-    if (userId && pathname === "/entrar") {
-      const url = request.nextUrl.clone();
-      url.pathname = "/app";
-      return NextResponse.redirect(url);
-    }
-    return NextResponse.next();
+    return gate(request, pathname, Boolean(userId));
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -46,22 +34,25 @@ export async function proxy(request: NextRequest) {
     },
   });
   const { data } = await supabase.auth.getUser();
-  if (!data.user && pathname.startsWith("/app")) {
-    const next = request.nextUrl.clone();
-    next.pathname = "/entrar";
-    return NextResponse.redirect(next);
-  }
-  if (data.user && pathname === "/entrar") {
-    const next = request.nextUrl.clone();
-    next.pathname = "/app";
-    return NextResponse.redirect(next);
-  }
-  if (!data.user && !PUBLIC.has(pathname) && !pathname.startsWith("/auth")) {
-    const next = request.nextUrl.clone();
-    next.pathname = "/entrar";
-    return NextResponse.redirect(next);
-  }
+  const gated = gate(request, pathname, Boolean(data.user));
+  if (gated.headers.get("location")) return gated;
   return response;
+}
+
+function gate(request: NextRequest, pathname: string, signedIn: boolean) {
+  if (!signedIn && pathname.startsWith("/app")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/entrar";
+    url.search = `?next=${encodeURIComponent(pathname)}`;
+    return NextResponse.redirect(url);
+  }
+  if (signedIn && (pathname === "/entrar" || pathname === "/registro")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/app";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+  return NextResponse.next();
 }
 
 export const config = {

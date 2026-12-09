@@ -1,0 +1,113 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireProfile } from "@/lib/auth/current";
+import { formatMXN } from "@/lib/domain/money";
+import { AppError } from "@/lib/service/common";
+import { paymentView } from "@/lib/service/payments";
+import { LiveRefresh } from "@/components/live-refresh";
+import { simulateAction } from "@/server/actions";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+const labels: Record<string, string> = {
+  pending: "Preparando",
+  sent: "Esperando el pago",
+  paid: "Pagado",
+  expired: "Venció",
+  failed: "No se pudo cobrar",
+  blocked_account: "CLABE sin activar",
+};
+
+export default async function PagoPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { id } = await params;
+  const query = await searchParams;
+  const profile = await requireProfile();
+  let view;
+  try {
+    view = await paymentView(profile, id);
+  } catch (error) {
+    if (error instanceof AppError) notFound();
+    throw error;
+  }
+  const { payment, debtor, creditor, youPay, demoCents, mockPey } = view;
+  const back = payment.groupId ? `/app/g/${payment.groupId}` : "/app";
+  const waiting = payment.status === "sent" || payment.status === "pending";
+  return (
+    <div className="flex flex-col gap-5">
+      <LiveRefresh active={waiting} paymentId={payment.id} />
+      <Link href={back} className="text-sm text-muted-foreground">
+        ← Volver
+      </Link>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {payment.method === "cash" ? "Pago en efectivo" : "Cobro CoDi"}
+          </h1>
+          <p className="text-muted-foreground">
+            {debtor.displayName} → {creditor.displayName}
+          </p>
+        </div>
+        <Badge variant={payment.status === "paid" ? "default" : payment.status === "failed" ? "destructive" : "secondary"}>
+          {labels[payment.status] ?? payment.status}
+        </Badge>
+      </div>
+      {query.error ? (
+        <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+          {query.error}
+        </p>
+      ) : null}
+      <p className="text-4xl font-semibold tabular-nums">{formatMXN(payment.amountCents)}</p>
+      {demoCents && payment.method === "codi" ? (
+        <p className="rounded-2xl bg-accent px-4 py-3 text-sm text-accent-foreground">
+          El grupo ve {formatMXN(payment.amountCents)}. A pey se le pide {formatMXN(demoCents)} porque DEMO_CHARGE_CENTS está activo.
+        </p>
+      ) : null}
+      {payment.failure && payment.status !== "paid" ? <p className="text-sm text-muted-foreground">{payment.failure}</p> : null}
+      {payment.status === "paid" ? (
+        <p className="rounded-2xl border bg-card px-4 py-4 text-sm">
+          Listo. El saldo ya se actualizó
+          {payment.method === "codi" ? " y el dinero fue a la cuenta de quien lo recibe." : "."}
+        </p>
+      ) : null}
+      {payment.method === "codi" && payment.qrImage ? (
+        <figure className="flex flex-col items-center gap-3 rounded-3xl border bg-white p-6 text-neutral-900">
+          {/* The QR is a payment code; the alt text describes the action, not the pixels. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            alt={`Código CoDi para pagar ${formatMXN(payment.amountCents)} a ${creditor.displayName}`}
+            src={`data:image/png;base64,${payment.qrImage}`}
+            width={280}
+            height={280}
+            className="h-auto w-full max-w-[280px]"
+          />
+          <figcaption className="text-center text-sm text-neutral-600">
+            {youPay
+              ? "También te mandamos la notificación a tu app de banco. Si no llega, escanea este QR con CoDi."
+              : `Le pedimos el pago a ${debtor.displayName}. Puede escanear este QR desde su app de banco.`}
+          </figcaption>
+        </figure>
+      ) : null}
+      {mockPey && payment.method === "codi" && payment.status === "sent" ? (
+        <form action={simulateAction.bind(null, payment.id)}>
+          <Button type="submit" className="h-11 w-full">
+            Simular pago CoDi
+          </Button>
+        </form>
+      ) : null}
+      {payment.status === "expired" || payment.status === "failed" ? (
+        <Button render={<Link href={`/app/saldar?group=${payment.groupId ?? ""}&from=${payment.debtorPersonId}&to=${payment.creditorPersonId}`} />}>
+          Intentar de nuevo
+        </Button>
+      ) : null}
+      <p className="text-xs text-muted-foreground">
+        El cobro vence a los 6 minutos. Cáele no retiene el dinero: entra a la CLABE de {creditor.displayName}. Banxico puede tardar hasta 5 días hábiles en activar una cuenta nueva.
+      </p>
+    </div>
+  );
+}

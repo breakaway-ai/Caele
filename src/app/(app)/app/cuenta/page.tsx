@@ -1,79 +1,47 @@
 import { requireProfile } from "@/lib/auth/current";
-import { dataMode, demoChargeCents, peyMode } from "@/lib/env";
 import { formatPhone } from "@/lib/domain/phone";
-import { clabeAction, logoutAction, refreshClabeAction, resetDemoAction } from "@/server/actions";
-import { ConfirmSubmit } from "@/components/confirm-submit";
-import { ErrorNote } from "@/components/ui";
-import { Submit } from "@/components/submit";
+import { Badge } from "@/components/ui/badge";
+import { ProfileForms, RefreshClabe } from "./forms";
 
-const STATUS: Record<string, string> = {
-  none: "Sin CLABE",
-  pending: "Banxico la está dando de alta",
-  processing: "En proceso con Banxico",
-  active: "Lista para recibir CoDi",
-  error: "Banxico rechazó el alta",
+const statusCopy: Record<string, { label: string; detail: string }> = {
+  none: { label: "Sin CLABE", detail: "Regístrala para poder recibir un cobro CoDi." },
+  pending: { label: "Pendiente", detail: "Banxico todavía no la activa. Puede tardar hasta 5 días hábiles." },
+  processing: { label: "En proceso", detail: "pey ya la envió. Banxico puede tardar hasta 5 días hábiles." },
+  active: { label: "Activa", detail: "Los cobros CoDi entran a esta cuenta." },
+  error: { label: "Error", detail: "Revisa el dato con tu banco y vuelve a registrarla." },
 };
 
-export default async function CuentaPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function CuentaPage({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const profile = await requireProfile();
-  const params = await searchParams;
-  const demo = demoChargeCents();
+  const query = await searchParams;
+  const status = statusCopy[profile.codiStatus] ?? statusCopy.none;
   return (
-    <div className="grid gap-4">
-      <h1 className="display text-4xl">Tu cuenta</h1>
-      <ErrorNote error={params.error} />
-      <section className="card p-4">
-        <p className="text-sm text-tinta-suave">Celular</p>
-        <p className="figure text-2xl">{formatPhone(profile.phone10)}</p>
-        <p className="mt-1 font-bold">{profile.displayName}</p>
-      </section>
-
-      <section className="grid gap-3">
-        <h2 className="font-extrabold">CLABE para recibir CoDi</h2>
-        <p className="text-sm text-tinta-suave">
-          La registramos en pey y, cuando Banxico la marca activa, los cobros caen aquí. No guardamos los 18 dígitos: solo los últimos cuatro y el id de pey.
-        </p>
-        <p className="notice">
-          {STATUS[profile.codiStatus] ?? profile.codiStatus}
-          {profile.clabeLast4 ? ` · ****${profile.clabeLast4}` : ""}
-          {profile.codiError ? ` · ${profile.codiError}` : ""}
-        </p>
-        <form action={clabeAction} className="grid gap-2">
-          <label className="label">
-            Titular, como en el banco
-            <input className="field" name="holder" required defaultValue={profile.accountHolderName ?? profile.displayName} />
-          </label>
-          <label className="label">
-            CLABE
-            <input className="field" name="clabe" required inputMode="numeric" minLength={18} maxLength={22} placeholder="18 dígitos" autoComplete="off" />
-          </label>
-          <Submit className="btn btn-primary">Registrar CLABE</Submit>
-        </form>
+    <div className="flex flex-col gap-5">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Tu cuenta</h1>
+        <p className="text-sm text-muted-foreground">{profile.email}</p>
+      </div>
+      {query.ok ? <p className="rounded-xl bg-accent px-3 py-2 text-sm text-accent-foreground">Listo, guardamos el cambio.</p> : null}
+      <section className="rounded-2xl border bg-card p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm text-muted-foreground">Estado CoDi</p>
+            <p className="font-medium">{status.label}</p>
+          </div>
+          <Badge variant={profile.codiStatus === "active" ? "default" : profile.codiStatus === "error" ? "destructive" : "secondary"}>
+            {profile.codiStatus.toUpperCase()}
+          </Badge>
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">{profile.codiError ?? status.detail}</p>
+        {profile.clabeLast4 ? <p className="mt-2 text-sm">CLABE terminación {profile.clabeLast4}</p> : null}
+        {profile.accountHolderName ? <p className="text-sm">{profile.accountHolderName}</p> : null}
         {profile.peyBankAccountId ? (
-          <form action={refreshClabeAction}>
-            <Submit className="btn btn-ghost">Actualizar estado</Submit>
-          </form>
+          <div className="mt-3">
+            <RefreshClabe />
+          </div>
         ) : null}
       </section>
-
-      <section className="card grid gap-1 p-4 text-sm">
-        <p>
-          Datos: <span className="font-bold">{dataMode()}</span>
-        </p>
-        <p>
-          pey: <span className="font-bold">{peyMode()}</span>
-        </p>
-        <p>Cobro demo: {demo === null ? "el monto real" : `${demo} centavo${demo === 1 ? "" : "s"}`}</p>
-      </section>
-
-      <form action={logoutAction}>
-        <Submit className="btn btn-ghost">Salir</Submit>
-      </form>
-      {dataMode() === "mock" ? (
-        <ConfirmSubmit action={resetDemoAction} message="¿Reiniciar la demo? Se borran los gastos y las resoluciones de prueba." className="btn btn-danger">
-          Reiniciar datos de demo
-        </ConfirmSubmit>
-      ) : null}
+      <ProfileForms name={profile.displayName} phone={profile.phone10 ? formatPhone(profile.phone10) : ""} holder={profile.accountHolderName ?? profile.displayName} />
     </div>
   );
 }

@@ -1,6 +1,9 @@
 export type ExpenseForNet = {
   id: string;
-  payerMemberId: string;
+  /** Single payer. Ignored when `payers` is present. */
+  payerMemberId?: string;
+  /** Several people covered the bill. Amounts are centavos and should sum to `amountCents`. */
+  payers?: { memberId: string; amountCents: number }[];
   amountCents: number;
   deleted: boolean;
 };
@@ -23,8 +26,14 @@ export type SimplifiedTransfer = {
   amountCents: number;
 };
 
+export function payersOf(expense: ExpenseForNet): { memberId: string; amountCents: number }[] {
+  if (expense.payers && expense.payers.length > 0) return expense.payers;
+  if (expense.payerMemberId) return [{ memberId: expense.payerMemberId, amountCents: expense.amountCents }];
+  return [];
+}
+
 /**
- * Net position per member, in centavos.
+ * Net position per person, in centavos.
  * Positive: the group owes them. Negative: they owe the group.
  * Paid settlements are applied so a resolved debt does not come back.
  */
@@ -43,8 +52,10 @@ export function netBalances(
   }
   for (const expense of expenses) {
     if (expense.deleted) continue;
-    if (!nets.has(expense.payerMemberId)) nets.set(expense.payerMemberId, 0);
-    nets.set(expense.payerMemberId, (nets.get(expense.payerMemberId) ?? 0) + expense.amountCents);
+    for (const payer of payersOf(expense)) {
+      if (!nets.has(payer.memberId)) nets.set(payer.memberId, 0);
+      nets.set(payer.memberId, (nets.get(payer.memberId) ?? 0) + payer.amountCents);
+    }
     for (const share of sharesByExpense.get(expense.id) ?? []) {
       if (!nets.has(share.memberId)) nets.set(share.memberId, 0);
       nets.set(share.memberId, (nets.get(share.memberId) ?? 0) - share.amountCents);
@@ -88,7 +99,7 @@ export function simplifyDebts(nets: Map<string, number>): SimplifiedTransfer[] {
   return transfers;
 }
 
-/** Sums nets that share a key (a phone, across groups) and simplifies once. */
+/** Sums nets that share a key (one person, across groups) and simplifies once. */
 export function simplifyAcross(rows: { key: string; cents: number }[]): SimplifiedTransfer[] {
   const nets = new Map<string, number>();
   for (const row of rows) nets.set(row.key, (nets.get(row.key) ?? 0) + row.cents);

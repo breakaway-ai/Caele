@@ -1,49 +1,61 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExpenseForm } from "@/components/expense-form";
-import { ErrorNote } from "@/components/ui";
 import { requireProfile } from "@/lib/auth/current";
-import { AppError, db } from "@/lib/service/common";
-import { groupDetail } from "@/lib/service/groups";
+import { db } from "@/lib/service/common";
+import { ensurePerson } from "@/lib/service/people";
+import { ExpenseForm, type ExpenseInitial } from "@/components/expense-form";
+import { expenseAction } from "@/server/actions";
+
+function pesos(cents: number) {
+  return (cents / 100).toFixed(2);
+}
 
 export default async function EditarGastoPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string; expenseId: string }>;
-  searchParams: Promise<{ error?: string }>;
 }) {
   const { id, expenseId } = await params;
-  const query = await searchParams;
   const profile = await requireProfile();
-  let detail;
-  try {
-    detail = await groupDetail(profile, id);
-  } catch (error) {
-    if (error instanceof AppError) notFound();
-    throw error;
+  const me = await ensurePerson(profile);
+  if (!(await db().memberInGroup(id, me.id))) notFound();
+  const expense = await db().expense(expenseId);
+  if (!expense || expense.deletedAt || expense.groupId !== id) notFound();
+  const members = await db().members(id);
+  const people = await db().people(members.map((item) => item.personId));
+  const payers = await db().payersFor([expense.id]);
+  const shares = await db().sharesFor([expense.id]);
+  const values: Record<string, string> = {};
+  for (const share of shares) {
+    if (share.exactCents !== null) values[`exact_${share.personId}`] = pesos(share.exactCents);
+    if (share.percentBps !== null) values[`percent_${share.personId}`] = String(share.percentBps / 100);
+    if (share.shareUnits !== null) values[`shares_${share.personId}`] = String(share.shareUnits);
   }
-  const expense = detail.expenses.find((item) => item.id === expenseId);
-  if (!expense || !detail.yourMemberId) notFound();
-  const shares = (await db().sharesFor([expenseId])).map((share) => ({
-    memberId: share.memberId,
-    exactCents: share.exactCents,
-    percentBps: share.percentBps,
-    shareUnits: share.shareUnits,
-  }));
+  const initial: ExpenseInitial = {
+    description: expense.description,
+    amount: pesos(expense.amountCents),
+    category: expense.category,
+    spentOn: expense.spentOn,
+    notes: expense.notes ?? "",
+    mode: expense.splitMode,
+    involved: shares.map((share) => share.personId),
+    payers: payers.map((payer) => ({ id: payer.personId, amount: pesos(payer.amountCents) })),
+    values,
+  };
   return (
-    <div className="grid gap-4">
-      <Link className="text-sm font-bold" href={`/app/g/${id}`}>
-        ← {detail.group.name}
+    <div className="flex flex-col gap-4">
+      <Link href={`/app/g/${id}`} className="text-sm text-muted-foreground">
+        ← Volver al grupo
       </Link>
-      <h1 className="display text-4xl">Editar gasto</h1>
-      <ErrorNote error={query.error} />
+      <h1 className="text-2xl font-semibold tracking-tight">Editar gasto</h1>
       <ExpenseForm
+        people={people.map((person) => ({ id: person.id, name: person.displayName }))}
+        meId={me.id}
+        initial={initial}
         groupId={id}
-        yourMemberId={detail.yourMemberId}
-        members={detail.members.map((member) => ({ id: member.id, name: member.displayName }))}
-        expense={expense}
-        initialShares={shares}
+        submitLabel="Guardar cambios"
+        action={expenseAction.bind(null, expense.id)}
+        receiptHref={expense.receiptPath ? `/api/recibos/${expense.id}` : null}
       />
     </div>
   );
