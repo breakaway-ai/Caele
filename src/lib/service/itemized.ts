@@ -16,6 +16,7 @@ export type ItemizedSave = {
   taxCents: number;
   tipCents: number;
   discountCents: number;
+  extraCents?: number;
   adjustmentMode: AdjustmentMode;
   splitMode: "itemized" | SplitMode;
   payerId: string;
@@ -36,6 +37,7 @@ export async function saveItemizedExpense(profile: Profile, input: ItemizedSave)
     taxCents: input.taxCents,
     tipCents: input.tipCents,
     discountCents: input.discountCents,
+    extraCents: input.extraCents ?? 0,
     totalCents: input.totalCents,
     mode: input.adjustmentMode,
   });
@@ -44,7 +46,7 @@ export async function saveItemizedExpense(profile: Profile, input: ItemizedSave)
   if (input.splitMode === "itemized") {
     if (settled.unassignedCents !== 0) throw new AppError("Todavía hay platillos sin asignar.");
     if (settled.differenceCents !== 0) {
-      throw new AppError("Los platillos, el IVA, la propina y los descuentos no suman el total. Corrígelos antes de guardar.");
+      throw new AppError("La suma de platillos y propina no cuadra con el total. Revisa los precios.");
     }
     if (settled.perPerson.length === 0 || settled.perPerson.some((row) => row.totalCents < 0)) {
       throw new AppError("El reparto deja a alguien en negativo. Revisa la propina y los descuentos.");
@@ -72,6 +74,7 @@ export async function saveItemizedExpense(profile: Profile, input: ItemizedSave)
       taxCents: input.taxCents,
       tipCents: input.tipCents,
       discountCents: input.discountCents,
+      extraCents: input.extraCents ?? 0,
       adjustmentMode: input.adjustmentMode,
     },
     items: input.items.map((item, position) => ({

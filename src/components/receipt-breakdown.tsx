@@ -16,9 +16,13 @@ export function ReceiptBreakdown({
       <div>
         <h2 className="font-semibold">{receipt.header.merchant ?? "Ticket"}</h2>
         <p className="text-sm text-muted-foreground">
-          IVA {formatMXN(receipt.header.taxCents)} · propina {formatMXN(receipt.header.tipCents)}
-          {receipt.header.discountCents ? ` · descuento ${formatMXN(receipt.header.discountCents)}` : ""} ·{" "}
-          {receipt.header.adjustmentMode === "even" ? "ajustes en partes iguales" : "ajustes según lo pedido"}
+          {receipt.header.taxCents > 0 ? `IVA desglosado: se suma ${formatMXN(receipt.header.taxCents)}` : "IVA incluido en los precios"}
+          {" · "}
+          {receipt.header.tipCents > 0 ? `propina ${formatMXN(receipt.header.tipCents)}` : "sin propina"}
+          {receipt.header.extraCents > 0 ? ` · otros ${formatMXN(receipt.header.extraCents)}` : ""}
+          {receipt.header.discountCents ? ` · descuento ${formatMXN(receipt.header.discountCents)}` : ""}
+          {" · "}
+          {receipt.header.adjustmentMode === "even" ? "propina en partes iguales" : "propina según lo pedido"}
         </p>
       </div>
       {imageHref ? (

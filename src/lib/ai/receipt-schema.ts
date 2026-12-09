@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CATEGORIES, type CategoryId } from "@/lib/domain/categories";
+import { classifyIva } from "@/lib/domain/itemized";
 import { pesosToCents } from "@/lib/domain/money";
 
 const categoryIds = CATEGORIES.map((item) => item.id) as [CategoryId, ...CategoryId[]];
@@ -40,11 +41,14 @@ export type MappedReceipt = {
   spentOn: string | null;
   items: MappedItem[];
   subtotalCents: number;
+  /** IVA that should be added. Zero when prices already include it. */
   taxCents: number;
+  /** True when the printed IVA is not inside the item prices. */
+  ivaExclusive: boolean;
   tipCents: number;
   discountCents: number;
   totalCents: number;
-  /** total − (items + tax + tip − discount). */
+  /** total − (items + applied IVA + tip − discount). */
   differenceCents: number;
 };
 
@@ -68,9 +72,16 @@ export function mapReceiptExtraction(raw: ReceiptExtraction): MappedReceipt | nu
     items.push({ name, quantity, unitCents: unitCents || Math.round(lineCents / quantity), lineCents });
   }
   const subtotalCents = items.reduce((acc, item) => acc + item.lineCents, 0);
-  const taxCents = money(raw.taxPesos);
+  const listedTax = money(raw.taxPesos);
   const tipCents = money(raw.tipPesos);
   const discountCents = money(raw.discountPesos);
+  const reading = classifyIva({
+    itemSumCents: subtotalCents,
+    taxCents: listedTax,
+    tipCents,
+    discountCents,
+    totalCents,
+  });
   const spentOn = raw.spentOn && /^\d{4}-\d{2}-\d{2}$/.test(raw.spentOn) ? raw.spentOn : null;
   const merchant = raw.merchant.trim().slice(0, 80) || "Ticket";
   return {
@@ -80,10 +91,11 @@ export function mapReceiptExtraction(raw: ReceiptExtraction): MappedReceipt | nu
     spentOn,
     items,
     subtotalCents,
-    taxCents,
+    taxCents: reading.exclusiveCents,
+    ivaExclusive: reading.exclusiveCents > 0,
     tipCents,
     discountCents,
     totalCents,
-    differenceCents: totalCents - (subtotalCents + taxCents + tipCents - discountCents),
+    differenceCents: totalCents - (subtotalCents + reading.exclusiveCents + tipCents - discountCents),
   };
 }
