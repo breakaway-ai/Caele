@@ -1,5 +1,5 @@
 /**
- * Renders the Cáele mark: three coins (emerald, mango, coral) coming together.
+ * Renders the Cáele mark: an open palm catching a mango coin.
  * Run from the repo root: node scripts/render-brand.mjs
  * Uses sharp, which Next already depends on.
  */
@@ -9,38 +9,43 @@ import sharp from "sharp";
 
 const EMERALD = "#007247";
 const MANGO = "#ED9E2F";
-const CORAL = "#A93622";
 const CREAM = "#F4EFE4";
 const PAPEL = "#fbfaf4";
 const TINTA = "#0d2d25";
 
-const coins = [
-  { cx: 158, cy: 324, r: 102, fill: EMERALD },
-  { cx: 354, cy: 324, r: 102, fill: MANGO },
-  { cx: 256, cy: 164, r: 96, fill: CORAL },
+const strokes = [
+  [150, 340, 400, 348, 128, EMERALD],
+  [128, 300, 108, 168, 72, EMERALD],
+  [210, 300, 206, 150, 58, EMERALD],
+  [286, 300, 286, 132, 58, EMERALD],
+  [362, 300, 370, 158, 58, EMERALD],
+  [190, 356, 370, 364, 22, CREAM],
 ];
+const coin = { cx: 286, cy: 100, r: 44 };
 
-function coinMarkup(scale = 1) {
-  const body = coins
-    .map((coin) => {
-      const cx = (256 + (coin.cx - 256) * scale).toFixed(2);
-      const cy = (256 + (coin.cy - 256) * scale).toFixed(2);
-      const r = (coin.r * scale).toFixed(2);
-      const band = (coin.r * scale * 0.62).toFixed(2);
-      const core = (coin.r * scale * 0.4).toFixed(2);
-      return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${coin.fill}"/>
-        <circle cx="${cx}" cy="${cy}" r="${band}" fill="${CREAM}"/>
-        <circle cx="${cx}" cy="${cy}" r="${core}" fill="${coin.fill}"/>`;
-    })
+function hand() {
+  const lines = strokes
+    .map(
+      ([x1, y1, x2, y2, w, color]) =>
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`,
+    )
     .join("");
-  return body;
+  const r = coin.r;
+  return `${lines}
+    <circle cx="${coin.cx}" cy="${coin.cy}" r="${r}" fill="${MANGO}"/>
+    <circle cx="${coin.cx}" cy="${coin.cy}" r="${(r * 0.58).toFixed(2)}" fill="${CREAM}"/>
+    <circle cx="${coin.cx}" cy="${coin.cy}" r="${(r * 0.32).toFixed(2)}" fill="${MANGO}"/>`;
 }
 
 function iconSvg({ rounded, scale }) {
   const bg = rounded
-    ? `<rect width="512" height="512" rx="118" fill="${PAPEL}"/>`
+    ? `<rect width="512" height="512" rx="112" fill="${PAPEL}"/>`
     : `<rect width="512" height="512" fill="${PAPEL}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${bg}${coinMarkup(scale)}</svg>`;
+  const group =
+    scale === 1
+      ? hand()
+      : `<g transform="translate(256 256) scale(${scale}) translate(-256 -256)">${hand()}</g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${bg}${group}</svg>`;
 }
 
 async function png(svg, size, file) {
@@ -52,7 +57,7 @@ async function png(svg, size, file) {
 const root = process.cwd();
 const rounded = iconSvg({ rounded: true, scale: 1 });
 const square = iconSvg({ rounded: false, scale: 1 });
-const maskable = iconSvg({ rounded: false, scale: 0.72 });
+const maskable = iconSvg({ rounded: false, scale: 0.74 });
 
 writeFileSync(join(root, "src/app/icon.svg"), `${rounded}\n`);
 await png(square, 180, join(root, "src/app/apple-icon.png"));
@@ -60,33 +65,38 @@ await png(rounded, 192, join(root, "public/icons/icon-192.png"));
 await png(rounded, 512, join(root, "public/icons/icon-512.png"));
 await png(maskable, 512, join(root, "public/icons/icon-maskable-512.png"));
 
-const iconPng = await sharp(Buffer.from(rounded)).resize(420, 420).png().toBuffer();
+const iconPng = await sharp(Buffer.from(rounded)).resize(400, 400).png().toBuffer();
 const ogSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
   <rect width="1200" height="630" fill="${PAPEL}"/>
   <rect width="1200" height="18" fill="${EMERALD}"/>
-  <text x="600" y="250" font-family="Inter" font-weight="600" font-size="96" fill="${TINTA}">C<tspan fill="${MANGO}">á</tspan>ele</text>
-  <text x="604" y="340" font-family="Inter" font-weight="600" font-size="48" fill="${TINTA}">Pon tu parte.</text>
-  <text x="604" y="404" font-family="Inter" font-weight="600" font-size="48" fill="${EMERALD}">Cobra la tuya.</text>
-  <rect x="604" y="452" width="292" height="56" rx="28" fill="${MANGO}"/>
-  <text x="636" y="488" font-family="Inter" font-weight="600" font-size="24" fill="${TINTA}">Se salda con CoDi</text>
+  <text x="590" y="250" font-family="Inter" font-weight="600" font-size="96" fill="${TINTA}">C<tspan fill="${MANGO}">á</tspan>ele</text>
+  <text x="594" y="340" font-family="Inter" font-weight="600" font-size="48" fill="${TINTA}">Pon tu parte.</text>
+  <text x="594" y="404" font-family="Inter" font-weight="600" font-size="48" fill="${EMERALD}">Cobra la tuya.</text>
+  <rect x="594" y="452" width="292" height="56" rx="28" fill="${MANGO}"/>
+  <text x="626" y="488" font-family="Inter" font-weight="600" font-size="24" fill="${TINTA}">Se salda con CoDi</text>
 </svg>`;
 await sharp(Buffer.from(ogSvg))
-  .composite([{ input: iconPng, left: 72, top: 105 }])
+  .composite([{ input: iconPng, left: 80, top: 110 }])
   .png()
   .toFile(join(root, "public/og.png"));
 console.log("public/og.png");
 
-const coinLiteral = coins
-  .map((coin) => `  { cx: ${coin.cx}, cy: ${coin.cy}, r: ${coin.r}, fill: "${coin.fill}" },`)
+// Keep the file importable; the component reads these constants.
+const strokeLiteral = strokes
+  .map(([x1, y1, x2, y2, w, color]) => `  { x1: ${x1}, y1: ${y1}, x2: ${x2}, y2: ${y2}, w: ${w}, color: "${color}" },`)
   .join("\n");
-
 writeFileSync(
   join(root, "src/components/mark-paths.ts"),
-  `/** Three coins coming together. Regenerated by scripts/render-brand.mjs. */
-export const coins = [
-${coinLiteral}
+  `/** Open palm catching a coin. Regenerated by scripts/render-brand.mjs. */
+export const emerald = "${EMERALD}";
+export const mango = "${MANGO}";
+export const cream = "${CREAM}";
+export const tile = "${PAPEL}";
+
+export const strokes = [
+${strokeLiteral}
 ] as const;
 
-export const coinCream = "${CREAM}";
+export const coin = { cx: ${coin.cx}, cy: ${coin.cy}, r: ${coin.r} };
 `,
 );
