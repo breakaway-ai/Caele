@@ -28,8 +28,8 @@ export function isNextRedirect(error: unknown): boolean {
 }
 
 export async function requirePerson(profile: Profile): Promise<Person> {
-  const { ensurePerson } = await import("./people");
-  return ensurePerson(profile);
+  const { loadPerson } = await import("./people");
+  return loadPerson(profile);
 }
 
 export async function requireGroupAccess(profile: Profile, groupId: string) {

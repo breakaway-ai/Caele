@@ -3,17 +3,16 @@ import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/current";
 import { todayMX } from "@/lib/domain/time";
 import { db } from "@/lib/service/common";
-import { ensurePerson } from "@/lib/service/people";
+import { loadPerson } from "@/lib/service/people";
 import { ExpenseForm, type ExpenseInitial } from "@/components/expense-form";
 import { expenseAction } from "@/server/actions";
 
 export default async function NuevoGastoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const profile = await requireProfile();
-  const me = await ensurePerson(profile);
-  const member = await db().memberInGroup(id, me.id);
-  if (!member) notFound();
+  const me = await loadPerson(profile);
   const members = await db().members(id);
+  if (!members.some((member) => member.personId === me.id)) notFound();
   const people = await db().people(members.map((item) => item.personId));
   const initial: ExpenseInitial = {
     description: "",

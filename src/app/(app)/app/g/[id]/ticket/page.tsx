@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/current";
 import { aiModel } from "@/lib/env";
 import { db } from "@/lib/service/common";
-import { ensurePerson } from "@/lib/service/people";
+import { loadPerson } from "@/lib/service/people";
 import { ItemizedTicket } from "@/components/itemized-ticket";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const profile = await requireProfile();
-  const me = await ensurePerson(profile);
-  if (!(await db().memberInGroup(id, me.id))) notFound();
+  const me = await loadPerson(profile);
   const members = await db().members(id);
+  if (!members.some((member) => member.personId === me.id)) notFound();
   const people = await db().people(members.map((member) => member.personId));
   return (
     <div className="flex flex-col gap-4">

@@ -1,6 +1,6 @@
 import { currentProfile } from "@/lib/auth/current";
 import { db } from "@/lib/service/common";
-import { ensurePerson } from "@/lib/service/people";
+import { loadPerson } from "@/lib/service/people";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const { id } = await context.params;
   const expense = await db().expense(id);
   if (!expense?.receiptPath || expense.deletedAt) return new Response("No hay recibo.", { status: 404 });
-  const me = await ensurePerson(profile);
+  const me = await loadPerson(profile);
   if (expense.groupId) {
     const member = await db().memberInGroup(expense.groupId, me.id);
     if (!member) return new Response("No puedes ver este recibo.", { status: 403 });

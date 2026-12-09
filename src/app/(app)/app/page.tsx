@@ -1,19 +1,31 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/current";
 import { homeFor } from "@/lib/service/home";
 import { BalanceFigure, Money } from "@/components/money";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { formatWhen } from "@/lib/domain/time";
 
-export default async function DashboardPage() {
-  const profile = await requireProfile();
-  const home = await homeFor(profile);
+export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Tus cuentas</h1>
         <p className="text-sm text-muted-foreground">Lo que te deben y lo que debes, en todos tus grupos.</p>
       </div>
+      <Suspense fallback={<PageSkeleton />}>
+        <DashboardData />
+      </Suspense>
+    </div>
+  );
+}
+
+async function DashboardData() {
+  const profile = await requireProfile();
+  const home = await homeFor(profile);
+  return (
+    <>
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl border bg-card p-4">
           <BalanceFigure cents={home.owedToYou} label="Te deben" />
@@ -79,7 +91,7 @@ export default async function DashboardPage() {
         <h2 className="mb-3 font-semibold">Actividad</h2>
         <ActivityList items={home.activity.slice(0, 6)} />
       </section>
-    </div>
+    </>
   );
 }
 
