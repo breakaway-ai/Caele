@@ -2,12 +2,12 @@
 
 import { useActionState } from "react";
 import { addFriendAction } from "@/server/actions";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export function AddFriendForm() {
-  const [state, action, pending] = useActionState(addFriendAction, { error: "" });
+  const [state, action] = useActionState(addFriendAction, { error: "" });
   return (
     <form action={action} className="grid gap-3 rounded-2xl border bg-card p-4">
       <p className="font-medium">Nueva persona</p>
@@ -31,9 +31,7 @@ export function AddFriendForm() {
           <Input id="phone" name="phone" inputMode="tel" />
         </div>
       </div>
-      <Button type="submit" disabled={pending} className="h-11">
-        {pending ? "Guardando…" : "Agregar"}
-      </Button>
+      <PendingButton className="h-11" idle="Agregar" busy="Guardando…" />
     </form>
   );
 }

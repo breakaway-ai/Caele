@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { House, Users, UserRound, Activity, Wallet, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
+import { logoutAction } from "@/server/actions";
+import { PendingButton } from "@/components/pending-button";
 import { Wordmark } from "./brand-mark";
 import { MotionCues } from "./motion-cues";
 import { ThemeToggle } from "./theme-toggle";
@@ -101,7 +103,12 @@ export function AppShell({
             );
           })}
         </nav>
-        <p className="px-3 text-sm text-muted-foreground">{asideName}</p>
+        <div className="mt-4 flex flex-col gap-2 px-1">
+          <p className="px-2 text-sm text-muted-foreground">{asideName}</p>
+          <form action={logoutAction}>
+            <PendingButton variant="ghost" className="h-10 w-full justify-start px-2" idle="Cerrar sesión" busy="Saliendo…" />
+          </form>
+        </div>
       </aside>
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b bg-background/85 px-4 py-3 backdrop-blur md:px-8">
@@ -109,7 +116,7 @@ export function AppShell({
           <p className="hidden truncate text-sm text-muted-foreground md:block">{greeting}</p>
           <ThemeToggle />
         </header>
-        <main id="contenido" className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-28 md:px-8 md:pb-10">
+        <main id="contenido" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-28 md:px-8 md:pb-10">
           <div key={pathname} className="page-enter">
             {children}
           </div>

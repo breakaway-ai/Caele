@@ -109,6 +109,39 @@ export async function updateName(profile: Profile, name: string) {
   if (next) await ensurePerson(next);
 }
 
+export async function saveAccount(
+  profile: Profile,
+  input: { name: string; phone: string; holder: string; clabe: string },
+) {
+  const displayName = input.name.trim();
+  if (displayName.length < 2) throw new AppError("Escribe tu nombre.");
+  const phone10 = toPhone10(input.phone);
+  if (!phone10) throw new AppError("El celular tiene que ser de 10 dígitos.");
+  const taken = await db().profileByPhone(phone10);
+  if (taken && taken.id !== profile.id) throw new AppError("Ese celular ya tiene cuenta.");
+  const patch: Partial<Profile> = { displayName: displayName.slice(0, 80), phone10 };
+  const clabeRaw = input.clabe.trim();
+  if (clabeRaw) {
+    const normalized = normalizeClabe(clabeRaw);
+    if (!normalized) throw new AppError("Revisa la CLABE: son 18 dígitos y el verificador no coincide.");
+    const name = input.holder.trim();
+    if (name.length < 3) throw new AppError("Escribe el nombre del titular tal como está en el banco.");
+    const registered = await registerBankAccount({
+      alias: `Caele ${displayName}`.slice(0, 40),
+      name: name.slice(0, 80),
+      clabe: normalized,
+    });
+    patch.accountHolderName = name.slice(0, 80);
+    patch.clabeLast4 = clabeLast4(normalized);
+    patch.peyBankAccountId = registered.id;
+    patch.codiStatus = mapStatus(registered.codiStatus);
+    patch.codiError = registered.errorMessage ?? null;
+  }
+  await db().updateProfile(profile.id, patch);
+  const next = await db().profile(profile.id);
+  if (next) await ensurePerson(next);
+}
+
 export async function saveClabe(profile: Profile, holder: string, clabe: string) {
   const normalized = normalizeClabe(clabe);
   if (!normalized) throw new AppError("Revisa la CLABE: son 18 dígitos y el verificador no coincide.");

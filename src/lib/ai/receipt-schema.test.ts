@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_TICKET } from "@/lib/domain/sample-ticket";
 import { mapReceiptExtraction, receiptExtractionSchema, type ReceiptExtraction } from "./receipt-schema";
 import { extractReceipt } from "./receipt";
 
@@ -26,12 +25,12 @@ describe("mapReceiptExtraction", () => {
     const parsed = receiptExtractionSchema.parse(modelOutput);
     const mapped = mapReceiptExtraction(parsed);
     expect(mapped).not.toBeNull();
-    expect(mapped?.merchant).toBe(SAMPLE_TICKET.merchant);
-    expect(mapped?.totalCents).toBe(SAMPLE_TICKET.totalCents);
-    expect(mapped?.taxCents).toBe(SAMPLE_TICKET.taxCents);
-    expect(mapped?.tipCents).toBe(SAMPLE_TICKET.tipCents);
+    expect(mapped?.merchant).toBe("Taquería El Pastor");
+    expect(mapped?.totalCents).toBe(30_876);
+    expect(mapped?.taxCents).toBe(3_776);
+    expect(mapped?.tipCents).toBe(3_500);
     expect(mapped?.discountCents).toBe(0);
-    expect(mapped?.items.map((item) => item.lineCents)).toEqual(SAMPLE_TICKET.items.map((item) => item.lineCents));
+    expect(mapped?.items.map((item) => item.lineCents)).toEqual([5_600, 4_500, 7_500, 6_000]);
     expect(mapped?.differenceCents).toBe(0);
     expect(mapped?.ivaExclusive).toBe(true);
   });
@@ -69,7 +68,7 @@ describe("extractReceipt", () => {
       return modelOutput;
     });
     expect(calls).toBe(1);
-    expect(mapped?.totalCents).toBe(SAMPLE_TICKET.totalCents);
+    expect(mapped?.totalCents).toBe(30_876);
     expect(mapped?.items).toHaveLength(4);
   });
 });

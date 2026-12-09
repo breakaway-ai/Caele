@@ -26,9 +26,9 @@ export default async function EntrarPage({
         </p>
       ) : null}
       <AuthForm mode="login" invite={query.invite} next={query.next} />
-      <div className="mt-8 rounded-2xl border bg-card p-4">
-        <p className="text-sm font-medium">Cuentas de la demo</p>
-        <p className="mt-1 mb-3 text-sm text-muted-foreground">Contraseña {DEMO_PASSWORD}. Sirven en local sin configurar nada.</p>
+      <details className="mt-8 rounded-2xl border bg-card p-4">
+        <summary className="cursor-pointer text-sm font-medium">Cuentas de prueba para explorar</summary>
+        <p className="mt-2 mb-3 text-sm text-muted-foreground">Contraseña {DEMO_PASSWORD}.</p>
         <div className="flex flex-col gap-2">
           {DEMO_USERS.map((user) => (
             <form key={user.id} action={demoLoginAction}>
@@ -36,12 +36,12 @@ export default async function EntrarPage({
               <input type="hidden" name="password" value={DEMO_PASSWORD} />
               {query.invite ? <input type="hidden" name="invite" value={query.invite} /> : null}
               <Button type="submit" variant="outline" className="h-11 w-full">
-                Entrar como {user.name.split(" ")[0]}
+                Entrar con la cuenta de {user.name.split(" ")[0]}
               </Button>
             </form>
           ))}
         </div>
-      </div>
+      </details>
     </main>
   );
 }

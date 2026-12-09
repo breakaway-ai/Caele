@@ -36,6 +36,7 @@ async function DashboardData() {
         </div>
       </div>
 
+      <div className="grid items-start gap-6 md:grid-cols-2">
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">Grupos</h2>
@@ -87,6 +88,7 @@ async function DashboardData() {
           </ul>
         )}
       </section>
+      </div>
 
       <section>
         <h2 className="mb-3 font-semibold">Actividad</h2>
@@ -109,7 +111,7 @@ export function Empty({ title, body, href, cta, art = "receipt" }: { title: stri
   );
 }
 
-export function ActivityList({ items }: { items: { id: string; summary: string; createdAt: string }[] }) {
+export function ActivityList({ items }: { items: { id: string; summary: string; createdAt: string; groupName?: string | null }[] }) {
   if (items.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed bg-card px-5 py-8 text-center">
@@ -123,7 +125,10 @@ export function ActivityList({ items }: { items: { id: string; summary: string; 
       {items.map((item) => (
         <li key={item.id} className="rounded-2xl border bg-card px-4 py-3">
           <p className="text-sm">{item.summary}</p>
-          <p className="text-xs text-muted-foreground">{formatWhen(item.createdAt)}</p>
+          <p className="text-xs text-muted-foreground">
+            {item.groupName ? `${item.groupName} · ` : ""}
+            {formatWhen(item.createdAt)}
+          </p>
         </li>
       ))}
     </ul>

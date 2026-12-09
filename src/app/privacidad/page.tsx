@@ -12,12 +12,12 @@ export default function PrivacidadPage() {
           Cáele guarda tu nombre, correo, celular de 10 dígitos y los gastos de tus grupos para calcular saldos. La contraseña la maneja Supabase Auth. En el modo local de prueba vive cifrada en un archivo que no se sube a git.
         </p>
         <p>
-          La CLABE completa se envía a pey para registrarla y no se guarda en Cáele: solo los últimos 4 dígitos, el nombre del titular y el identificador de la cuenta. Cada cobro CoDi deposita en esa cuenta. Cáele no retiene el dinero.
+          La CLABE completa se envía a pey, el banco que procesa el cobro CoDi, y no se guarda en Cáele: solo los últimos 4 dígitos, el nombre del titular y el identificador de la cuenta. Cada cobro deposita en esa cuenta. Cáele no retiene el dinero.
         </p>
         <p>
           Una foto de ticket se usa para proponer el monto y se guarda para el grupo. Si hay una llave de AI Gateway, la imagen se manda a ese servicio para leerla.
         </p>
-        <p>El aviso de pago de pey llega firmado a /api/pey. No hay bot de WhatsApp ni se comparten datos con Meta.</p>
+        <p>El aviso de pago llega firmado desde tu banco. No hay bot de WhatsApp ni se comparten datos con Meta.</p>
       </div>
     </main>
   );

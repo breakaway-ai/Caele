@@ -6,6 +6,7 @@ import { parsePesos } from "@/lib/domain/money";
 import type { SplitMode, SplitPart } from "@/lib/domain/split";
 import { isNextRedirect, messageOf } from "@/lib/service/common";
 import { saveItemizedExpense } from "@/lib/service/itemized";
+import { refreshApp } from "@/lib/service/refresh";
 import type { FormState } from "./actions";
 
 type Payload = {
@@ -50,6 +51,7 @@ export async function saveTicketAction(groupId: string, _prev: FormState, formDa
       quantity: Math.max(1, Math.round(Number(item.quantity) || 1)),
       lineCents: cents(item.line),
     }));
+    // Draft ids stay on the client. The save mints new primary keys.
     const assignments = (payload.assignments ?? [])
       .filter((row) => row.itemId && row.personId)
       .map((row) => ({
@@ -90,7 +92,8 @@ export async function saveTicketAction(groupId: string, _prev: FormState, formDa
       parts,
       receipt,
     });
-    redirect(`/app/g/${groupId}/gasto/${expense.id}`);
+    refreshApp(groupId);
+    redirect(`/app/g/${groupId}/gasto/${expense.id}?aviso=${encodeURIComponent("Gasto guardado")}`);
   } catch (error) {
     if (isNextRedirect(error)) throw error;
     return { error: messageOf(error) };

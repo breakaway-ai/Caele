@@ -302,7 +302,7 @@
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .rise-in {
+    html[data-motion="on"] .rise-in {
       animation: rise-fade 0.9s linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 32%;

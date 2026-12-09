@@ -2,76 +2,52 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { Check } from "lucide-react";
 import { Celebrate } from "@/components/celebrate";
-
-const KEY = "caele-celebrate";
-
-type Mark = { at: number; from: string; label: string };
-
-function readMark(): Mark | null {
-  const raw = sessionStorage.getItem(KEY);
-  if (!raw) return null;
-  try {
-    const data = JSON.parse(raw) as Mark;
-    if (!data.at || !data.from || !data.label) return null;
-    return data;
-  } catch {
-    return null;
-  }
-}
 
 export function MotionCues() {
   const pathname = usePathname();
   const [burst, setBurst] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    const onSubmit = (event: Event) => {
-      const form = event.target;
-      if (!(form instanceof HTMLFormElement)) return;
-      const submitter = (event as SubmitEvent).submitter;
-      const label = submitter?.textContent?.toLowerCase() ?? "";
-      let message: string | null = null;
-      if (label.includes("guardar")) message = "Gasto guardado";
-      else if (label.includes("efectivo")) message = "¡Saldado!";
-      if (!message) return;
-      const mark: Mark = { at: Date.now(), from: location.pathname, label: message };
-      sessionStorage.setItem(KEY, JSON.stringify(mark));
-      const started = Date.now();
-      const timer = window.setInterval(() => {
-        const current = sessionStorage.getItem(KEY);
-        if (current !== JSON.stringify(mark)) {
-          window.clearInterval(timer);
-          return;
-        }
-        const stayed = location.pathname === mark.from;
-        const failed = stayed && document.querySelector("[role=alert]");
-        if (failed || Date.now() - started > 15000) {
-          sessionStorage.removeItem(KEY);
-          window.clearInterval(timer);
-        }
-      }, 300);
-    };
-    document.addEventListener("submit", onSubmit, true);
-    return () => document.removeEventListener("submit", onSubmit, true);
-  }, []);
-
-  useEffect(() => {
-    const mark = readMark();
-    if (!mark) return;
-    if (mark.from === pathname) return;
-    sessionStorage.removeItem(KEY);
-    if (Date.now() - mark.at > 15000) return;
-    const label = mark.label;
-    const timer = window.setTimeout(() => setBurst(label), 0);
+    const params = new URLSearchParams(window.location.search);
+    const aviso = params.get("aviso");
+    const festejo = params.get("festejo");
+    if (!aviso && !festejo) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("aviso");
+    url.searchParams.delete("festejo");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    const timer = window.setTimeout(() => {
+      if (festejo) setBurst("¡Saldado!");
+      if (aviso) setToast(aviso);
+    }, 0);
     return () => window.clearTimeout(timer);
   }, [pathname]);
 
   useEffect(() => {
-    if (!burst) return;
-    const timer = window.setTimeout(() => setBurst(null), 2300);
+    if (!burst && !toast) return;
+    const timer = window.setTimeout(() => {
+      setBurst(null);
+      setToast(null);
+    }, 2800);
     return () => window.clearTimeout(timer);
-  }, [burst]);
+  }, [burst, toast]);
 
-  if (!burst) return null;
-  return <Celebrate label={burst} />;
+  if (!burst && !toast) return null;
+  return (
+    <>
+      {burst ? <Celebrate label={burst} /> : null}
+      {toast ? (
+        <p
+          role="status"
+          className="fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-lg"
+        >
+          <Check className="size-4" strokeWidth={2.75} />
+          {toast}
+        </p>
+      ) : null}
+    </>
+  );
 }

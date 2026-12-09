@@ -3,7 +3,7 @@ import { categoryLabel } from "@/lib/domain/categories";
 import { formatMXN } from "@/lib/domain/money";
 import { computeShares, type SplitMode, type SplitPart } from "@/lib/domain/split";
 import { AppError, db, requireGroupAccess } from "./common";
-import { ensurePerson } from "./people";
+import { loadPerson } from "./people";
 
 export type ExpenseInput = {
   groupId: string | null;
@@ -18,8 +18,10 @@ export type ExpenseInput = {
   receipt?: { bytes: Uint8Array; contentType: string } | null;
 };
 
-export async function saveExpense(profile: Profile, input: ExpenseInput, expenseId?: string) {
-  const me = await ensurePerson(profile);
+export type SavedExpense = Expense & { activityId: string };
+
+export async function saveExpense(profile: Profile, input: ExpenseInput, expenseId?: string): Promise<SavedExpense> {
+  const me = await loadPerson(profile);
   const allowed = await allowedPeople(profile, me.id, input.groupId);
   const description = input.description.trim();
   if (description.length < 2) throw new AppError("Describe el gasto.");
@@ -91,16 +93,22 @@ export async function saveExpense(profile: Profile, input: ExpenseInput, expense
   };
   if (existing) await db().replaceExpense(expense, payers, shares, activity);
   else await db().insertExpense(expense, payers, shares, activity);
-  return expense;
+  return { ...expense, activityId: activity.id };
 }
 
 export async function removeExpense(profile: Profile, expenseId: string) {
   const expense = await db().expense(expenseId);
   if (!expense || expense.deletedAt) throw new AppError("No encontramos el gasto.");
-  const me = await ensurePerson(profile);
+  const me = await loadPerson(profile);
+  const [shares, payers, group] = await Promise.all([
+    db().sharesFor([expense.id]),
+    db().payersFor([expense.id]),
+    expense.groupId ? db().group(expense.groupId) : Promise.resolve(null),
+  ]);
   await allowedPeople(profile, me.id, expense.groupId);
-  const shares = await db().sharesFor([expense.id]);
-  const payers = await db().payersFor([expense.id]);
+  const isPayer = payers.some((payer) => payer.personId === me.id);
+  const isCreator = expense.groupId ? group?.createdBy === profile.id : expense.createdBy === profile.id;
+  if (!isPayer && !isCreator) throw new AppError("Solo quien pagó o quien creó el grupo puede borrarlo.");
   const now = new Date().toISOString();
   await db().softDeleteExpense(expense.id, {
     id: crypto.randomUUID(),

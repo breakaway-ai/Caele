@@ -55,11 +55,12 @@ export async function addMember(
     role: "member",
     createdAt: now,
   });
-  await db().insertFriendship({ ownerId: profile.id, personId: person.id, createdAt: now });
-  if (person.profileId && person.profileId !== profile.id) {
-    const mine = await db().personByProfile(profile.id);
-    if (mine) await db().insertFriendship({ ownerId: person.profileId, personId: mine.id, createdAt: now });
-  }
+  await Promise.all([
+    db().insertFriendship({ ownerId: profile.id, personId: person.id, createdAt: now }),
+    person.profileId && person.profileId !== profile.id
+      ? db().insertFriendship({ ownerId: person.profileId, personId: me.id, createdAt: now })
+      : Promise.resolve(),
+  ]);
   await db().insertActivity(activity(group.id, me.id, [me.id, person.id], `${me.displayName} agregó a ${person.displayName}`, now));
   return person;
 }

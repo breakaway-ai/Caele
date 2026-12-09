@@ -1,6 +1,6 @@
-import type { Expense, Group, GroupMember, Person, Profile } from "@/lib/data/types";
+import type { Group, Person, Profile } from "@/lib/data/types";
 import type { SimplifiedTransfer } from "@/lib/domain/debts";
-import { AppError, db, requireGroupAccess } from "./common";
+import { db, requireGroupAccess } from "./common";
 import { ledger } from "./ledger";
 import { loadPerson } from "./people";
 
@@ -116,43 +116,64 @@ export async function homeFor(profile: Profile) {
   const friends = [...friendMap.values()].sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents) || a.person.displayName.localeCompare(b.person.displayName, "es"));
   const owedToYou = friends.reduce((acc, friend) => acc + Math.max(0, friend.cents), 0);
   const youOwe = friends.reduce((acc, friend) => acc + Math.max(0, -friend.cents), 0);
-  return { me, profile, cards, friends, owedToYou, youOwe, activity, people: byId, expenses, memberships };
+  const groupNames = new Map(groups.map((group) => [group.id, group.name]));
+  return {
+    me,
+    profile,
+    cards,
+    friends,
+    owedToYou,
+    youOwe,
+    activity: activity.map((item) => ({ ...item, groupName: item.groupId ? (groupNames.get(item.groupId) ?? null) : null })),
+    people: byId,
+    expenses,
+    memberships,
+  };
 }
 
 export async function activityFeed(profile: Profile) {
   const me = await loadPerson(profile);
-  return db().activityFor(me.id, 30);
+  const [items, groups] = await Promise.all([db().activityFor(me.id, 30), db().groupsForPerson(me.id)]);
+  const names = new Map(groups.map((group) => [group.id, group.name]));
+  return items.map((item) => ({ ...item, groupName: item.groupId ? (names.get(item.groupId) ?? null) : null }));
 }
 
 export async function groupDetail(profile: Profile, groupId: string) {
-  const home = await homeFor(profile);
-  const card = home.cards.find((item) => item.group.id === groupId);
-  if (!card) {
-    await requireGroupAccess(profile, groupId);
-    const group = await db().group(groupId);
-    if (!group) throw new AppError("No encontramos el grupo.");
-    const expenses = (await db().expensesInGroups([group.id])).sort((a, b) => b.spentOn.localeCompare(a.spentOn));
-    const members = await db().members(group.id);
-    const people = await db().people(members.map((member) => member.personId));
-    return { ...home, group, card, expenses, members, people };
-  }
+  const { person, group } = await requireGroupAccess(profile, groupId);
+  const [members, expenses, payments] = await Promise.all([
+    db().members(group.id),
+    db().expensesInGroups([group.id]),
+    db().paymentsForGroups([group.id]),
+  ]);
+  const personIds = [...new Set(members.map((member) => member.personId))];
+  const expenseIds = expenses.map((expense) => expense.id);
+  const [people, payers, shares] = await Promise.all([
+    db().people(personIds),
+    db().payersFor(expenseIds),
+    db().sharesFor(expenseIds),
+  ]);
+  const { nets, plan } = ledger({
+    partyIds: personIds,
+    expenses,
+    payers,
+    shares,
+    payments,
+    simplify: group.simplifyDebts,
+  });
   return {
-    ...home,
-    group: card.group,
-    card,
-    expenses: expensesFor(home.expenses, card.group.id),
-    members: home.memberships.filter((member) => member.groupId === card.group.id),
-    people: peopleFor(home.memberships, home.people, card.group.id),
+    me: person,
+    profileId: profile.id,
+    group,
+    people,
+    members,
+    expenses: [...expenses].sort((a, b) => b.spentOn.localeCompare(a.spentOn) || b.createdAt.localeCompare(a.createdAt)),
+    payments: [...payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    payers,
+    shares,
+    card: {
+      plan,
+      yourCents: nets.get(person.id) ?? 0,
+      people,
+    },
   };
-}
-
-function expensesFor(expenses: Expense[], groupId: string) {
-  return expenses.filter((expense) => expense.groupId === groupId).sort((a, b) => b.spentOn.localeCompare(a.spentOn));
-}
-
-function peopleFor(memberships: GroupMember[], people: Map<string, Person>, groupId: string) {
-  return memberships
-    .filter((member) => member.groupId === groupId)
-    .map((member) => people.get(member.personId))
-    .filter((person): person is Person => !!person);
 }

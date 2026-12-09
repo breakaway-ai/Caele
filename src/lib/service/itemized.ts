@@ -1,9 +1,9 @@
 import type { Profile, StoredReceipt } from "@/lib/data/types";
 import type { CategoryId } from "@/lib/domain/categories";
-import { settleItemized, type AdjustmentMode, type ItemAssignment, type ItemLine } from "@/lib/domain/itemized";
+import { prepareAssignments, settleItemized, type AdjustmentMode, type ItemAssignment, type ItemLine } from "@/lib/domain/itemized";
 import { computeShares, type SplitMode, type SplitPart } from "@/lib/domain/split";
-import { AppError, db } from "./common";
-import { saveExpense } from "./expenses";
+import { AppError, db, messageOf } from "./common";
+import { saveExpense, type SavedExpense } from "./expenses";
 
 export type ItemizedSave = {
   groupId: string;
@@ -31,9 +31,11 @@ export async function saveItemizedExpense(profile: Profile, input: ItemizedSave)
   if (input.items.some((item) => !item.name.trim() || item.lineCents <= 0 || item.quantity < 1)) {
     throw new AppError("Cada platillo necesita nombre, cantidad y precio.");
   }
+  const prepared = prepareAssignments(input.items, input.assignments);
+  if (!prepared.ok) throw new AppError(prepared.error);
   const settled = settleItemized({
     items: input.items,
-    assignments: input.assignments,
+    assignments: prepared.assignments,
     taxCents: input.taxCents,
     tipCents: input.tipCents,
     discountCents: input.discountCents,
@@ -55,41 +57,64 @@ export async function saveItemizedExpense(profile: Profile, input: ItemizedSave)
     splitMode = "exact";
   }
   computeShares(input.totalCents, splitMode, parts);
-  const expense = await saveExpense(profile, {
-    groupId: input.groupId,
-    amountCents: input.totalCents,
-    description: input.description || input.merchant || "Ticket",
-    category: input.category,
-    spentOn: input.spentOn,
-    notes: input.notes,
-    splitMode,
-    payers: [{ personId: input.payerId, amountCents: input.totalCents }],
-    parts,
-    receipt: input.receipt,
-  });
-  const stored: StoredReceipt = {
-    header: {
-      expenseId: expense.id,
-      merchant: input.merchant.trim() || null,
-      taxCents: input.taxCents,
-      tipCents: input.tipCents,
-      discountCents: input.discountCents,
-      extraCents: input.extraCents ?? 0,
-      adjustmentMode: input.adjustmentMode,
-    },
-    items: input.items.map((item, position) => ({
-      id: item.id,
-      expenseId: expense.id,
-      position,
-      name: item.name.trim(),
-      quantity: item.quantity,
-      unitCents: Math.round(item.lineCents / item.quantity),
-      lineCents: item.lineCents,
-    })),
-    assignments: input.assignments
-      .filter((row) => input.items.some((item) => item.id === row.itemId))
-      .map((row) => ({ itemId: row.itemId, personId: row.personId, units: row.units })),
-  };
-  await db().replaceReceipt(stored);
-  return expense;
+
+  // Draft ids from the browser are only for matching lines to people.
+  // The primary keys are new on every attempt, so a retry cannot collide.
+  const idMap = new Map<string, string>();
+  for (const item of input.items) idMap.set(item.id, crypto.randomUUID());
+
+  let saved: SavedExpense | null = null;
+  try {
+    saved = await saveExpense(profile, {
+      groupId: input.groupId,
+      amountCents: input.totalCents,
+      description: input.description || input.merchant || "Ticket",
+      category: input.category,
+      spentOn: input.spentOn,
+      notes: input.notes,
+      splitMode,
+      payers: [{ personId: input.payerId, amountCents: input.totalCents }],
+      parts,
+      receipt: input.receipt,
+    });
+    const stored: StoredReceipt = {
+      header: {
+        expenseId: saved.id,
+        merchant: input.merchant.trim() || null,
+        taxCents: input.taxCents,
+        tipCents: input.tipCents,
+        discountCents: input.discountCents,
+        extraCents: input.extraCents ?? 0,
+        adjustmentMode: input.adjustmentMode,
+      },
+      items: input.items.map((item, position) => ({
+        id: idMap.get(item.id) ?? crypto.randomUUID(),
+        expenseId: saved!.id,
+        position,
+        name: item.name.trim(),
+        quantity: item.quantity,
+        unitCents: Math.round(item.lineCents / item.quantity),
+        lineCents: item.lineCents,
+      })),
+      assignments: prepared.assignments
+        .filter((row) => idMap.has(row.itemId))
+        .map((row) => ({
+          itemId: idMap.get(row.itemId) as string,
+          personId: row.personId,
+          units: row.units,
+        })),
+    };
+    await db().replaceReceipt(stored);
+    return saved;
+  } catch (error) {
+    if (saved) {
+      try {
+        await db().discardExpense(saved.id, saved.activityId);
+      } catch (cleanup) {
+        console.error("[ticket] no se pudo deshacer el gasto", cleanup);
+      }
+    }
+    if (error instanceof AppError) throw error;
+    throw new AppError(messageOf(error));
+  }
 }

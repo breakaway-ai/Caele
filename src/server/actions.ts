@@ -4,16 +4,17 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSessionToken, SESSION_COOKIE } from "@/lib/auth/session";
 import { dataMode } from "@/lib/env";
-import { parsePesos } from "@/lib/domain/money";
+import { formatMXN, parsePesos } from "@/lib/domain/money";
 import type { SplitMode, SplitPart } from "@/lib/domain/split";
 import { supabaseServer } from "@/lib/auth/current";
 import { currentProfile, requireProfile } from "@/lib/auth/current";
-import { createSupabaseProfile, refreshClabe, registerAccount, saveClabe, signInMock, updateName, updatePhone } from "@/lib/service/account";
+import { createSupabaseProfile, refreshClabe, registerAccount, saveAccount, saveClabe, signInMock, updateName, updatePhone } from "@/lib/service/account";
 import { isNextRedirect, messageOf } from "@/lib/service/common";
 import { removeExpense, saveExpense, type ExpenseInput } from "@/lib/service/expenses";
 import { addMember, createGroup, joinByInvite, setSimplify } from "@/lib/service/groups";
 import { addFriend, normalizeEmail, readContact } from "@/lib/service/people";
-import { recordCash, simulatePayment, startCodi } from "@/lib/service/payments";
+import { debtInContext, recordCash, simulatePayment, startCodi } from "@/lib/service/payments";
+import { refreshApp } from "@/lib/service/refresh";
 import { toPhone10 } from "@/lib/domain/phone";
 
 export type FormState = { error: string };
@@ -137,6 +138,7 @@ export async function createGroupAction(_prev: FormState, formData: FormData): P
   const profile = await requireProfile();
   try {
     const group = await createGroup(profile, String(formData.get("name") ?? ""));
+    refreshApp(group.id);
     redirect(`/app/g/${group.id}`);
   } catch (error) {
     if (isNextRedirect(error)) throw error;
@@ -157,6 +159,7 @@ export async function addMemberAction(groupId: string, _prev: FormState, formDat
     if (isNextRedirect(error)) throw error;
     return { error: messageOf(error) };
   }
+  refreshApp(groupId);
   redirect(`/app/g/${groupId}`);
 }
 
@@ -169,6 +172,7 @@ export async function addFriendAction(_prev: FormState, formData: FormData): Pro
       phone: String(formData.get("phone") ?? ""),
     });
     const person = await addFriend(profile, contact);
+    refreshApp(null);
     redirect(`/app/amigos/${person.id}`);
   } catch (error) {
     if (isNextRedirect(error)) throw error;
@@ -179,6 +183,7 @@ export async function addFriendAction(_prev: FormState, formData: FormData): Pro
 export async function simplifyAction(groupId: string, simplify: boolean) {
   const profile = await requireProfile();
   await setSimplify(profile, groupId, simplify);
+  refreshApp(groupId);
 }
 
 export async function expenseAction(expenseId: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -186,7 +191,9 @@ export async function expenseAction(expenseId: string | null, _prev: FormState, 
   try {
     const input = await expenseFromForm(formData);
     const expense = await saveExpense(profile, input, expenseId ?? undefined);
-    redirect(expense.groupId ? `/app/g/${expense.groupId}` : "/app");
+    refreshApp(expense.groupId);
+    const dest = expense.groupId ? `/app/g/${expense.groupId}` : "/app";
+    redirect(`${dest}?aviso=${encodeURIComponent("Gasto guardado")}`);
   } catch (error) {
     if (isNextRedirect(error)) throw error;
     return { error: messageOf(error) };
@@ -201,36 +208,35 @@ export async function deleteExpenseAction(expenseId: string, back: string) {
     if (isNextRedirect(error)) throw error;
     redirect(`${back}?error=${encodeURIComponent(messageOf(error))}`);
   }
+  refreshApp(groupIdFrom(back));
   redirect(back);
 }
 
-export async function codiAction(formData: FormData) {
+export async function settleAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const profile = await requireProfile();
-  const back = String(formData.get("back") ?? "/app");
   try {
-    const id = await startCodi(profile, settleFromForm(formData));
+    const input = settleFromForm(formData);
+    const channel = String(formData.get("channel") ?? "cash");
+    if (channel === "cash") {
+      const before = await debtInContext(input.groupId, input.debtorPersonId, input.creditorPersonId);
+      await recordCash(profile, {
+        groupId: input.groupId,
+        debtorPersonId: input.debtorPersonId,
+        creditorPersonId: input.creditorPersonId,
+        amountCents: input.amountCents,
+      });
+      refreshApp(input.groupId);
+      const left = before - input.amountCents;
+      const dest = input.groupId ? `/app/g/${input.groupId}` : "/app";
+      if (left <= 0) redirect(`${dest}?festejo=1`);
+      redirect(`${dest}?aviso=${encodeURIComponent(`Abonaste ${formatMXN(input.amountCents)}, quedan ${formatMXN(left)}`)}`);
+    }
+    const id = await startCodi(profile, input);
+    refreshApp(input.groupId);
     redirect(`/app/pago/${id}`);
   } catch (error) {
     if (isNextRedirect(error)) throw error;
-    redirect(`${back}?error=${encodeURIComponent(messageOf(error))}`);
-  }
-}
-
-export async function cashAction(formData: FormData) {
-  const profile = await requireProfile();
-  const back = String(formData.get("back") ?? "/app");
-  try {
-    const input = settleFromForm(formData);
-    await recordCash(profile, {
-      groupId: input.groupId,
-      debtorPersonId: input.debtorPersonId,
-      creditorPersonId: input.creditorPersonId,
-      amountCents: input.amountCents,
-    });
-    redirect(input.groupId ? `/app/g/${input.groupId}` : "/app");
-  } catch (error) {
-    if (isNextRedirect(error)) throw error;
-    redirect(`${back}?error=${encodeURIComponent(messageOf(error))}`);
+    return { error: messageOf(error) };
   }
 }
 
@@ -250,7 +256,14 @@ export async function profileAction(_prev: FormState, formData: FormData): Promi
   const profile = await requireProfile();
   try {
     const intent = String(formData.get("intent") ?? "");
-    if (intent === "name") await updateName(profile, String(formData.get("name") ?? ""));
+    if (intent === "account") {
+      await saveAccount(profile, {
+        name: String(formData.get("name") ?? ""),
+        phone: String(formData.get("phone") ?? ""),
+        holder: String(formData.get("holder") ?? ""),
+        clabe: String(formData.get("clabe") ?? ""),
+      });
+    } else if (intent === "name") await updateName(profile, String(formData.get("name") ?? ""));
     else if (intent === "phone") await updatePhone(profile, String(formData.get("phone") ?? ""));
     else if (intent === "clabe") await saveClabe(profile, String(formData.get("holder") ?? ""), String(formData.get("clabe") ?? ""));
     else if (intent === "refresh") await refreshClabe(profile);
@@ -259,7 +272,13 @@ export async function profileAction(_prev: FormState, formData: FormData): Promi
     if (isNextRedirect(error)) throw error;
     return { error: messageOf(error) };
   }
+  refreshApp(null);
   redirect("/app/cuenta?ok=1");
+}
+
+function groupIdFrom(back: string) {
+  const match = /\/app\/g\/([^/?]+)/.exec(back);
+  return match?.[1] ?? null;
 }
 
 async function expenseFromForm(formData: FormData): Promise<ExpenseInput> {
@@ -309,7 +328,8 @@ function settleFromForm(formData: FormData) {
   const groupRaw = String(formData.get("groupId") ?? "").trim();
   const fromPesos = parsePesos(String(formData.get("amount") ?? ""));
   const amountCents = fromPesos ?? Number(formData.get("amountCents") ?? "");
-  const intent = String(formData.get("intent") ?? "pay") === "request" ? "request" : "pay";
+  const channel = String(formData.get("channel") ?? "");
+  const intent = channel === "codi-request" || String(formData.get("intent") ?? "pay") === "request" ? "request" : "pay";
   return {
     groupId: groupRaw || null,
     debtorPersonId: String(formData.get("debtor") ?? ""),

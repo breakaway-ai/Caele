@@ -475,31 +475,38 @@ export class SupabaseRepo implements Repo {
 
   async insertExpense(expense: Expense, payers: Payer[], shares: Share[], activity: Activity) {
     await ok(this.sb().from("expenses").insert(expenseTo(expense)));
-    if (payers.length) {
-      await ok(
-        this.sb()
-          .from("expense_payers")
-          .insert(payers.map((payer) => ({ expense_id: payer.expenseId, person_id: payer.personId, amount_cents: payer.amountCents }))),
-      );
+    try {
+      await Promise.all([
+        payers.length
+          ? ok(
+              this.sb()
+                .from("expense_payers")
+                .insert(payers.map((payer) => ({ expense_id: payer.expenseId, person_id: payer.personId, amount_cents: payer.amountCents }))),
+            )
+          : Promise.resolve(),
+        shares.length
+          ? ok(
+              this.sb()
+                .from("expense_shares")
+                .insert(
+                  shares.map((share) => ({
+                    id: share.id,
+                    expense_id: share.expenseId,
+                    person_id: share.personId,
+                    amount_cents: share.amountCents,
+                    exact_cents: share.exactCents,
+                    percent_bps: share.percentBps,
+                    share_units: share.shareUnits,
+                  })),
+                ),
+            )
+          : Promise.resolve(),
+      ]);
+      await this.insertActivity(activity);
+    } catch (error) {
+      await this.sb().from("expenses").delete().eq("id", expense.id);
+      throw error;
     }
-    if (shares.length) {
-      await ok(
-        this.sb()
-          .from("expense_shares")
-          .insert(
-            shares.map((share) => ({
-              id: share.id,
-              expense_id: share.expenseId,
-              person_id: share.personId,
-              amount_cents: share.amountCents,
-              exact_cents: share.exactCents,
-              percent_bps: share.percentBps,
-              share_units: share.shareUnits,
-            })),
-          ),
-      );
-    }
-    await this.insertActivity(activity);
   }
 
   async replaceExpense(expense: Expense, payers: Payer[], shares: Share[], activity: Activity) {
@@ -581,32 +588,34 @@ export class SupabaseRepo implements Repo {
   async replaceReceipt(receipt: import("./types").StoredReceipt) {
     const sb = this.sb();
     await ok(sb.from("receipt_items").delete().eq("expense_id", receipt.header.expenseId));
-    await ok(
-      sb.from("receipts").upsert({
-        expense_id: receipt.header.expenseId,
-        merchant: receipt.header.merchant,
-        tax_cents: receipt.header.taxCents,
-        tip_cents: receipt.header.tipCents,
-        discount_cents: receipt.header.discountCents,
-        extra_cents: receipt.header.extraCents,
-        adjustment_mode: receipt.header.adjustmentMode,
-      }),
-    );
-    if (receipt.items.length) {
-      await ok(
-        sb.from("receipt_items").insert(
-          receipt.items.map((item) => ({
-            id: item.id,
-            expense_id: item.expenseId,
-            position: item.position,
-            name: item.name,
-            quantity: item.quantity,
-            unit_cents: item.unitCents,
-            line_cents: item.lineCents,
-          })),
-        ),
-      );
-    }
+    await Promise.all([
+      ok(
+        sb.from("receipts").upsert({
+          expense_id: receipt.header.expenseId,
+          merchant: receipt.header.merchant,
+          tax_cents: receipt.header.taxCents,
+          tip_cents: receipt.header.tipCents,
+          discount_cents: receipt.header.discountCents,
+          extra_cents: receipt.header.extraCents,
+          adjustment_mode: receipt.header.adjustmentMode,
+        }),
+      ),
+      receipt.items.length
+        ? ok(
+            sb.from("receipt_items").insert(
+              receipt.items.map((item) => ({
+                id: item.id,
+                expense_id: item.expenseId,
+                position: item.position,
+                name: item.name,
+                quantity: item.quantity,
+                unit_cents: item.unitCents,
+                line_cents: item.lineCents,
+              })),
+            ),
+          )
+        : Promise.resolve(),
+    ]);
     if (receipt.assignments.length) {
       await ok(
         sb.from("receipt_assignments").insert(
@@ -618,6 +627,12 @@ export class SupabaseRepo implements Repo {
         ),
       );
     }
+  }
+
+  async discardExpense(id: string, activityId: string | null) {
+    const sb = this.sb();
+    if (activityId) await ok(sb.from("activity").delete().eq("id", activityId));
+    await ok(sb.from("expenses").delete().eq("id", id));
   }
 
   async softDeleteExpense(id: string, activity: Activity) {

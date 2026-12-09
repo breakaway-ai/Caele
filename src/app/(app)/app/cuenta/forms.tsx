@@ -1,97 +1,115 @@
 "use client";
 
+import { useState } from "react";
 import { useActionState } from "react";
 import { logoutAction, profileAction } from "@/server/actions";
+import { PendingButton } from "@/components/pending-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function ProfileForms({
-  name,
-  phone,
-  holder,
-}: {
-  name: string;
-  phone: string;
-  holder: string;
-}) {
+export function LogoutButton({ className = "" }: { className?: string }) {
   return (
-    <div className="flex flex-col gap-4">
-      <MiniForm intent="name" label="Nombre" name="name" defaultValue={name} button="Guardar nombre" />
-      <MiniForm intent="phone" label="Celular de 10 dígitos" name="phone" defaultValue={phone} button="Guardar celular" />
-      <ClabeForm holder={holder} />
-      <form action={logoutAction}>
-        <Button type="submit" variant="outline" className="h-11">
-          Cerrar sesión
-        </Button>
-      </form>
-    </div>
-  );
-}
-
-function MiniForm({
-  intent,
-  label,
-  name,
-  defaultValue,
-  button,
-}: {
-  intent: string;
-  label: string;
-  name: string;
-  defaultValue: string;
-  button: string;
-}) {
-  const [state, action, pending] = useActionState(profileAction, { error: "" });
-  return (
-    <form action={action} className="flex flex-col gap-2 rounded-2xl border bg-card p-4">
-      <input type="hidden" name="intent" value={intent} />
-      {state.error ? <p className="text-sm text-destructive">{state.error}</p> : null}
-      <Label htmlFor={name}>{label}</Label>
-      <Input id={name} name={name} defaultValue={defaultValue} />
-      <Button type="submit" disabled={pending} variant="outline" className="h-11">
-        {button}
-      </Button>
+    <form action={logoutAction}>
+      <PendingButton variant="outline" className={className || "h-11"} idle="Cerrar sesión" busy="Saliendo…" />
     </form>
   );
 }
 
-function ClabeForm({ holder }: { holder: string }) {
-  const [state, action, pending] = useActionState(profileAction, { error: "" });
+export function AccountForm({
+  name,
+  phone,
+  holder,
+  clabeLast4,
+}: {
+  name: string;
+  phone: string;
+  holder: string;
+  clabeLast4: string | null;
+}) {
+  const [state, action] = useActionState(profileAction, { error: "" });
+  const [values, setValues] = useState({ name, phone, holder, clabe: "" });
+  const [changing, setChanging] = useState(false);
+  const registered = Boolean(clabeLast4);
+  const showClabe = !registered || changing;
+
   return (
-    <form action={action} className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
-      <input type="hidden" name="intent" value="clabe" />
+    <form action={action} className="flex flex-col gap-4 rounded-2xl border bg-card p-4">
+      <input type="hidden" name="intent" value="account" />
       <div>
-        <p className="font-medium">CLABE para recibir</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          pey la registra y cada cobro llega ahí. Banxico puede tardar hasta 5 días hábiles en pasarla a activa. Cáele no se queda con el dinero.
+        <p className="font-medium">Tus datos</p>
+        <p className="mt-1 text-sm text-muted-foreground">Nombre, celular y la cuenta donde te depositan.</p>
+      </div>
+      {state.error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {state.error}
         </p>
-      </div>
-      {state.error ? <p className="text-sm text-destructive">{state.error}</p> : null}
+      ) : null}
       <div className="flex flex-col gap-2">
-        <Label htmlFor="holder">Titular</Label>
-        <Input id="holder" name="holder" defaultValue={holder} autoComplete="name" />
+        <Label htmlFor="name">Nombre</Label>
+        <Input id="name" name="name" value={values.name} autoComplete="name" onChange={(event) => setValues({ ...values, name: event.target.value })} />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="clabe">CLABE de 18 dígitos</Label>
-        <Input id="clabe" name="clabe" inputMode="numeric" autoComplete="off" placeholder="012180000000000000" />
+        <Label htmlFor="phone">Celular de 10 dígitos</Label>
+        <Input
+          id="phone"
+          name="phone"
+          inputMode="tel"
+          autoComplete="tel"
+          value={values.phone}
+          onChange={(event) => setValues({ ...values, phone: event.target.value })}
+        />
       </div>
-      <Button type="submit" disabled={pending} className="h-11">
-        {pending ? "Registrando…" : "Registrar CLABE"}
-      </Button>
+      {registered && !changing ? (
+        <div className="rounded-2xl bg-secondary px-3 py-3 text-sm text-secondary-foreground">
+          <p className="font-medium">CLABE registrada</p>
+          <p className="mt-1">Terminación {clabeLast4}. Los cobros entran a tu banco.</p>
+          <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setChanging(true)}>
+            Cambiar
+          </Button>
+        </div>
+      ) : null}
+      {showClabe ? (
+        <>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="holder">Titular</Label>
+            <Input
+              id="holder"
+              name="holder"
+              autoComplete="name"
+              value={values.holder}
+              onChange={(event) => setValues({ ...values, holder: event.target.value })}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="clabe">CLABE de 18 dígitos</Label>
+            <Input
+              id="clabe"
+              name="clabe"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="012180000000000000"
+              value={values.clabe}
+              onChange={(event) => setValues({ ...values, clabe: event.target.value })}
+            />
+            <p className="text-xs text-muted-foreground">
+              La registramos y cada cobro llega a tu banco. Banxico puede tardar hasta 5 días hábiles en activarla. Cáele no se queda con el dinero.
+            </p>
+          </div>
+        </>
+      ) : null}
+      <PendingButton className="h-11" idle="Guardar" busy="Guardando…" />
     </form>
   );
 }
 
 export function RefreshClabe() {
-  const [state, action, pending] = useActionState(profileAction, { error: "" });
+  const [state, action] = useActionState(profileAction, { error: "" });
   return (
     <form action={action}>
       <input type="hidden" name="intent" value="refresh" />
       {state.error ? <p className="mb-2 text-sm text-destructive">{state.error}</p> : null}
-      <Button type="submit" disabled={pending} variant="outline" size="sm">
-        {pending ? "Consultando…" : "Actualizar estado"}
-      </Button>
+      <PendingButton variant="outline" size="sm" idle="Actualizar estado" busy="Consultando…" />
     </form>
   );
 }

@@ -142,7 +142,7 @@ describe("payerView and saveBlocker", () => {
   it("counts the remaining payer amount", () => {
     expect(payerView("450.00", { vale: "200", ana: "100" }, ["vale", "ana"]).label).toBe(`Faltan ${formatMXN(15000)}`);
     expect(payerView("450.00", { vale: "450.00" }, ["vale", "ana"]).balanced).toBe(true);
-    expect(payerView("450.00", { vale: "500" }, ["vale"]).label).toBe(`Sobran ${formatMXN(5000)}`);
+    expect(payerView("450.00", { vale: "500" }, ["vale"]).label).toBe(`Te pasas por ${formatMXN(5000)}`);
   });
 
   it("blocks save until the expense, the split and the payers balance", () => {
@@ -175,6 +175,7 @@ describe("summaryLine", () => {
       people,
       involvedIds: ["vale", "ana"],
       split,
+      mode: "equal",
     });
     expect(compactMXN(299900)).toBe(formatMXN(299900).replace(/\.00$/, ""));
     expect(line).toBe(`${compactMXN(299900)} · tú pagaste · se divide entre 2`);
@@ -191,6 +192,7 @@ describe("summaryLine", () => {
         people,
         involvedIds: ["vale", "ana"],
         split: { balanced: true, label: "Cuadra ✓", rows: [{ memberId: "vale", amountCents: 4000 }, { memberId: "ana", amountCents: 4000 }] },
+        mode: "equal",
       }),
     ).toContain("pagó Ana");
     expect(
@@ -203,7 +205,32 @@ describe("summaryLine", () => {
         people,
         involvedIds: ["vale"],
         split: { balanced: true, label: "Cuadra ✓", rows: [{ memberId: "vale", amountCents: 8000 }] },
+        mode: "equal",
       }),
     ).toContain("pagaron 2");
+  });
+
+  it("names a custom split instead of an equal count", () => {
+    const line = summaryLine({
+      amount: "450.00",
+      meId: "vale",
+      payerId: "vale",
+      multi: false,
+      payerAmounts: {},
+      people,
+      involvedIds: ["vale", "ana", "luis"],
+      split: {
+        balanced: true,
+        label: "Cuadra ✓",
+        rows: [
+          { memberId: "vale", amountCents: 20000 },
+          { memberId: "ana", amountCents: 20000 },
+          { memberId: "luis", amountCents: 5000 },
+        ],
+      },
+      mode: "exact",
+    });
+    expect(line).toContain("montos exactos");
+    expect(line).not.toContain("se divide");
   });
 });

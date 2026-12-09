@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/current";
+import { debtSentence, settledSentence } from "@/lib/domain/balance";
 import { formatMXN } from "@/lib/domain/money";
 import { debtInContext } from "@/lib/service/payments";
 import { loadPerson } from "@/lib/service/people";
@@ -26,7 +27,9 @@ export default async function SaldarPage({
     return (
       <div className="flex flex-col gap-3">
         <h1 className="text-2xl font-semibold">Ya están a mano</h1>
-        <p className="text-muted-foreground">No hay una deuda de {debtor.displayName} hacia {creditor.displayName}.</p>
+        <p className="text-muted-foreground">
+          {settledSentence({ meId: me.id, fromId: debtor.id, toId: creditor.id, fromName: debtor.displayName, toName: creditor.displayName })}
+        </p>
         <Button variant="outline" render={<Link href={groupId ? `/app/g/${groupId}` : "/app"} />}>
           Volver
         </Button>
@@ -45,7 +48,15 @@ export default async function SaldarPage({
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Saldar</h1>
         <p className="mt-1 text-muted-foreground">
-          {debtor.displayName} le debe {formatMXN(owed)} a {creditor.displayName}.
+          {debtSentence({
+            meId: me.id,
+            fromId: debtor.id,
+            toId: creditor.id,
+            fromName: debtor.displayName,
+            toName: creditor.displayName,
+            amount: formatMXN(owed),
+          })}
+          .
         </p>
       </div>
       {query.error ? (
