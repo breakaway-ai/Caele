@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { settleItemized, splitLine, tipFromPercent, type ItemAssignment, type ItemLine } from "./itemized";
+import { classifyIva, settleItemized, splitLine, tipChoiceFor, tipFromPercent, type ItemAssignment, type ItemLine } from "./itemized";
 
 const vale = "vale";
 const ana = "ana";
@@ -85,6 +85,14 @@ describe("settleItemized", () => {
     expect(result.perPerson.reduce((acc, row) => acc + row.totalCents, 0)).toBe(30876);
   });
 
+  it("adds servicio and envío on top of the items, to the centavo", () => {
+    const result = settleItemized({ ...base, extraCents: 500, totalCents: 31376 });
+    expect(result.explainedCents).toBe(31376);
+    expect(result.differenceCents).toBe(0);
+    expect(result.perPerson.reduce((acc, row) => acc + row.extraCents, 0)).toBe(500);
+    expect(result.perPerson.reduce((acc, row) => acc + row.totalCents, 0)).toBe(31376);
+  });
+
   it("prorates a discount and flags a total that does not match", () => {
     const result = settleItemized({ ...base, discountCents: 1000, totalCents: 30000 });
     expect(result.explainedCents).toBe(23600 + 3776 + 3500 - 1000);
@@ -92,6 +100,32 @@ describe("settleItemized", () => {
     expect(result.perPerson.reduce((acc, row) => acc + row.discountCents, 0)).toBe(1000);
     expect(result.perPerson.reduce((acc, row) => acc + row.totalCents, 0)).toBe(30000);
     expect(result.perPerson.every((row) => row.totalCents > 0)).toBe(true);
+  });
+});
+
+describe("classifyIva", () => {
+  it("adds IVA only when it is listed apart from the prices", () => {
+    expect(
+      classifyIva({ itemSumCents: 23600, taxCents: 3776, tipCents: 3500, discountCents: 0, totalCents: 30876 }),
+    ).toEqual({ exclusiveCents: 3776, includedCents: 0 });
+  });
+
+  it("ignores IVA that is already inside the prices", () => {
+    expect(
+      classifyIva({ itemSumCents: 30876, taxCents: 3776, tipCents: 0, discountCents: 0, totalCents: 30876 }),
+    ).toEqual({ exclusiveCents: 0, includedCents: 3776 });
+    expect(
+      classifyIva({ itemSumCents: 27376, taxCents: 3776, tipCents: 3500, discountCents: 0, totalCents: 30876 }),
+    ).toEqual({ exclusiveCents: 0, includedCents: 3776 });
+  });
+});
+
+describe("tipChoiceFor", () => {
+  it("stays empty unless the ticket already has a tip", () => {
+    expect(tipChoiceFor(23600, 0)).toBe("none");
+    expect(tipChoiceFor(23600, 2360)).toBe("10");
+    expect(tipChoiceFor(23600, 3540)).toBe("15");
+    expect(tipChoiceFor(23600, 3500)).toBe("other");
   });
 });
 

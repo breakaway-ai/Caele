@@ -331,6 +331,7 @@ export class MockRepo implements Repo {
     return this.run((db) => {
       const header = db.receipts.find((item) => item.expenseId === expenseId);
       if (!header) return null;
+      header.extraCents ??= 0;
       const items = db.receiptItems.filter((item) => item.expenseId === expenseId).sort((a, b) => a.position - b.position);
       const ids = new Set(items.map((item) => item.id));
       return {

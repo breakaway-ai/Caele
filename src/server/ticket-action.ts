@@ -18,6 +18,8 @@ type Payload = {
   tax?: string;
   tip?: string;
   discount?: string;
+  service?: string;
+  shipping?: string;
   adjustmentMode?: string;
   splitMode?: string;
   payerId?: string;
@@ -79,6 +81,7 @@ export async function saveTicketAction(groupId: string, _prev: FormState, formDa
       taxCents: cents(payload.tax),
       tipCents: cents(payload.tip),
       discountCents: cents(payload.discount),
+      extraCents: cents(payload.service) + cents(payload.shipping),
       adjustmentMode: payload.adjustmentMode === "even" ? "even" : "proportional",
       splitMode,
       payerId: payload.payerId || "",

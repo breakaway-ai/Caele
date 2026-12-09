@@ -116,6 +116,7 @@ export type ReceiptHeader = {
   taxCents: number;
   tipCents: number;
   discountCents: number;
+  extraCents: number;
   adjustmentMode: AdjustmentMode;
 };
 

@@ -33,6 +33,21 @@ describe("mapReceiptExtraction", () => {
     expect(mapped?.discountCents).toBe(0);
     expect(mapped?.items.map((item) => item.lineCents)).toEqual(SAMPLE_TICKET.items.map((item) => item.lineCents));
     expect(mapped?.differenceCents).toBe(0);
+    expect(mapped?.ivaExclusive).toBe(true);
+  });
+
+  it("drops IVA that is already included in the prices", () => {
+    const mapped = mapReceiptExtraction({
+      ...modelOutput,
+      items: [{ name: "Cuenta", quantity: 1, unitPesos: 308.76, linePesos: 308.76 }],
+      subtotalPesos: 308.76,
+      taxPesos: 37.76,
+      tipPesos: 0,
+      totalPesos: 308.76,
+    });
+    expect(mapped?.ivaExclusive).toBe(false);
+    expect(mapped?.taxCents).toBe(0);
+    expect(mapped?.differenceCents).toBe(0);
   });
 
   it("flags a total that the lines do not explain", () => {

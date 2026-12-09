@@ -20,6 +20,8 @@ export type ItemizedInput = {
   taxCents: number;
   tipCents: number;
   discountCents: number;
+  /** Servicio, envío and similar charges. */
+  extraCents?: number;
   totalCents: number;
   mode: AdjustmentMode;
 };
@@ -30,9 +32,39 @@ export type PersonSlice = {
   taxCents: number;
   tipCents: number;
   discountCents: number;
+  extraCents: number;
   differenceCents: number;
   totalCents: number;
 };
+
+export type IvaReading = {
+  /** IVA printed apart from the prices, which has to be added. */
+  exclusiveCents: number;
+  /** IVA printed only for information, already inside the prices. */
+  includedCents: number;
+};
+
+/**
+ * In Mexico the prices on a ticket usually already include IVA.
+ * Add it only when subtotal + IVA (+ tip − discount) explains the total
+ * and leaving it out does not.
+ */
+export function classifyIva(input: {
+  itemSumCents: number;
+  taxCents: number;
+  tipCents: number;
+  discountCents: number;
+  totalCents: number;
+}): IvaReading {
+  const tax = Math.max(0, Math.round(input.taxCents));
+  if (tax === 0 || input.totalCents <= 0) return { exclusiveCents: 0, includedCents: 0 };
+  const withTax = input.itemSumCents + tax + input.tipCents - input.discountCents;
+  const withoutTax = input.itemSumCents + input.tipCents - input.discountCents;
+  const exclusiveGap = Math.abs(withTax - input.totalCents);
+  const includedGap = Math.abs(withoutTax - input.totalCents);
+  if (exclusiveGap <= 1 && includedGap > 1) return { exclusiveCents: tax, includedCents: 0 };
+  return { exclusiveCents: 0, includedCents: tax };
+}
 
 export type ItemizedResult = {
   itemSumCents: number;
@@ -102,7 +134,8 @@ export function settleItemized(input: ItemizedInput): ItemizedResult {
   const taxCents = Math.max(0, input.taxCents);
   const tipCents = Math.max(0, input.tipCents);
   const discountCents = Math.max(0, input.discountCents);
-  const explainedCents = itemSumCents + taxCents + tipCents - discountCents;
+  const extraCents = Math.max(0, input.extraCents ?? 0);
+  const explainedCents = itemSumCents + taxCents + tipCents + extraCents - discountCents;
   const differenceCents = input.totalCents - explainedCents;
 
   const people = [...itemsCents.keys()].sort((a, b) => a.localeCompare(b));
@@ -113,6 +146,7 @@ export function settleItemized(input: ItemizedInput): ItemizedResult {
   const tax = allocateCents(taxCents, weights);
   const tip = allocateCents(tipCents, weights);
   const discount = allocateCents(discountCents, weights);
+  const extra = allocateCents(extraCents, weights);
   const difference = allocateCents(differenceCents, weights);
 
   const perPerson: PersonSlice[] = people.map((personId) => {
@@ -120,6 +154,7 @@ export function settleItemized(input: ItemizedInput): ItemizedResult {
     const taxPart = tax.get(personId) ?? 0;
     const tipPart = tip.get(personId) ?? 0;
     const discountPart = discount.get(personId) ?? 0;
+    const extraPart = extra.get(personId) ?? 0;
     const differencePart = difference.get(personId) ?? 0;
     return {
       personId,
@@ -127,12 +162,21 @@ export function settleItemized(input: ItemizedInput): ItemizedResult {
       taxCents: taxPart,
       tipCents: tipPart,
       discountCents: discountPart,
+      extraCents: extraPart,
       differenceCents: differencePart,
-      totalCents: items + taxPart + tipPart - discountPart + differencePart,
+      totalCents: items + taxPart + tipPart + extraPart - discountPart + differencePart,
     };
   });
 
   return { itemSumCents, assignedCents, unassignedCents, explainedCents, differenceCents, perPerson };
+}
+
+/** Which chip matches a tip already printed on the ticket. */
+export function tipChoiceFor(itemSumCents: number, tipCents: number): "none" | "10" | "15" | "other" {
+  if (tipCents <= 0) return "none";
+  if (Math.abs(tipFromPercent(itemSumCents, 10) - tipCents) <= 1) return "10";
+  if (Math.abs(tipFromPercent(itemSumCents, 15) - tipCents) <= 1) return "15";
+  return "other";
 }
 
 /** Tip as a percent of the items, in centavos. */

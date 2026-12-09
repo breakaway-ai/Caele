@@ -569,6 +569,7 @@ export class SupabaseRepo implements Repo {
         taxCents: Number(header.tax_cents),
         tipCents: Number(header.tip_cents),
         discountCents: Number(header.discount_cents),
+        extraCents: Number(header.extra_cents ?? 0),
         adjustmentMode: header.adjustment_mode === "even" ? "even" : "proportional",
       },
       items,
@@ -587,6 +588,7 @@ export class SupabaseRepo implements Repo {
         tax_cents: receipt.header.taxCents,
         tip_cents: receipt.header.tipCents,
         discount_cents: receipt.header.discountCents,
+        extra_cents: receipt.header.extraCents,
         adjustment_mode: receipt.header.adjustmentMode,
       }),
     );
