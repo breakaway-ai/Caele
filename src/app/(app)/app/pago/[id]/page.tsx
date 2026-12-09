@@ -84,7 +84,7 @@ export default async function PagoPage({
         </div>
       ) : null}
       <PaidCelebration id={payment.id} active={payment.status === "paid"} />
-      {payment.method === "codi" && payment.qrImage ? (
+      {payment.method === "codi" && payment.qrImage && payment.status !== "paid" ? (
         <figure className="flex flex-col items-center gap-3 rounded-3xl border bg-white p-6 text-neutral-900">
           {/* The QR is a payment code; the alt text describes the action, not the pixels. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
