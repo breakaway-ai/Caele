@@ -12,8 +12,42 @@
 -- because login is now email + password; the phone stays for the CoDi push.
 -- Do not re-run this after real groups exist: it drops them.
 
--- Policies and the helper function depend on the old members table.
-drop policy if exists profiles_select on public.profiles;
+-- The old policies (and, on a second run, the new ones) call private.my_group_ids()
+-- and private.my_person_id(). Those functions also read the member tables, so the
+-- only order that works without CASCADE is: policies, then functions, then tables.
+-- DROP POLICY requires the table to exist, and the old and new schemas do not share
+-- every table, so each drop is skipped when that table is already gone.
+do $$
+declare
+  item text;
+  targets text[] := array[
+    'public.profiles.profiles_select',
+    'public.groups.groups_select',
+    'public.members.members_select',
+    'public.expenses.expenses_select',
+    'public.expense_shares.shares_select',
+    'public.activity.activity_select',
+    'public.settlements.settlements_select',
+    'public.approvals.approvals_select',
+    'public.transfers.transfers_select',
+    'public.people.people_select',
+    'public.friendships.friendships_select',
+    'public.group_members.group_members_select',
+    'public.expense_payers.payers_select',
+    'public.payments.payments_select'
+  ];
+begin
+  foreach item in array targets loop
+    if to_regclass(split_part(item, '.', 1) || '.' || split_part(item, '.', 2)) is not null then
+      execute format(
+        'drop policy if exists %I on %I.%I',
+        split_part(item, '.', 3),
+        split_part(item, '.', 1),
+        split_part(item, '.', 2)
+      );
+    end if;
+  end loop;
+end $$;
 
 do $$
 begin
@@ -30,18 +64,29 @@ begin
   alter publication supabase_realtime drop table public.approvals;
 exception when others then null;
 end $$;
+do $$
+begin
+  alter publication supabase_realtime drop table public.payments;
+exception when others then null;
+end $$;
 
 drop function if exists private.my_group_ids();
+drop function if exists private.my_person_id();
 
 drop table if exists public.bot_drafts;
 drop table if exists public.bot_messages;
 drop table if exists public.approvals;
 drop table if exists public.transfers;
 drop table if exists public.settlements;
-drop table if exists public.expense_shares;
-drop table if exists public.expenses;
 drop table if exists public.activity;
+drop table if exists public.payments;
+drop table if exists public.expense_shares;
+drop table if exists public.expense_payers;
+drop table if exists public.expenses;
+drop table if exists public.group_members;
 drop table if exists public.members;
+drop table if exists public.friendships;
+drop table if exists public.people;
 drop table if exists public.groups;
 
 alter table public.profiles add column if not exists email text;
