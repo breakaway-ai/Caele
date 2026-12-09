@@ -4,6 +4,7 @@ import { requireProfile } from "@/lib/auth/current";
 import { db } from "@/lib/service/common";
 import { loadPerson } from "@/lib/service/people";
 import { ExpenseForm, type ExpenseInitial } from "@/components/expense-form";
+import { ReceiptBreakdown } from "@/components/receipt-breakdown";
 import { expenseAction } from "@/server/actions";
 
 function pesos(cents: number) {
@@ -21,10 +22,11 @@ export default async function EditarGastoPage({
   const [expense, members] = await Promise.all([db().expense(expenseId), db().members(id)]);
   if (!expense || expense.deletedAt || expense.groupId !== id) notFound();
   if (!members.some((member) => member.personId === me.id)) notFound();
-  const [people, payers, shares] = await Promise.all([
+  const [people, payers, shares, receipt] = await Promise.all([
     db().people(members.map((item) => item.personId)),
     db().payersFor([expense.id]),
     db().sharesFor([expense.id]),
+    db().receiptFor(expense.id),
   ]);
   const values: Record<string, string> = {};
   for (const share of shares) {
@@ -48,7 +50,14 @@ export default async function EditarGastoPage({
       <Link href={`/app/g/${id}`} className="text-sm text-muted-foreground">
         ← Volver al grupo
       </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">Editar gasto</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{receipt ? expense.description : "Editar gasto"}</h1>
+      {receipt ? (
+        <ReceiptBreakdown
+          receipt={receipt}
+          imageHref={expense.receiptPath ? `/api/recibos/${expense.id}` : null}
+          people={people.map((person) => ({ id: person.id, name: person.displayName }))}
+        />
+      ) : null}
       <ExpenseForm
         people={people.map((person) => ({ id: person.id, name: person.displayName }))}
         meId={me.id}

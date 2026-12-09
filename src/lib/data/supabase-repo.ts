@@ -324,6 +324,7 @@ export class SupabaseRepo implements Repo {
     }
     await ok(sb.from("expense_payers").update({ person_id: intoId }).eq("person_id", fromId));
     await ok(sb.from("expense_shares").update({ person_id: intoId }).eq("person_id", fromId));
+    await ok(sb.from("receipt_assignments").update({ person_id: intoId }).eq("person_id", fromId));
     await ok(sb.from("payments").update({ debtor_person_id: intoId }).eq("debtor_person_id", fromId));
     await ok(sb.from("payments").update({ creditor_person_id: intoId }).eq("creditor_person_id", fromId));
     await ok(sb.from("friendships").update({ person_id: intoId }).eq("person_id", fromId));
@@ -530,6 +531,91 @@ export class SupabaseRepo implements Repo {
       );
     }
     await this.insertActivity(activity);
+  }
+
+  async receiptFor(expenseId: string) {
+    const [header, itemRows] = await Promise.all([
+      maybe<Row>(this.sb().from("receipts").select("*").eq("expense_id", expenseId).maybeSingle()),
+      rows<Row>(this.sb().from("receipt_items").select("*").eq("expense_id", expenseId).order("position")),
+    ]);
+    if (!header) return null;
+    const items = itemRows.map(
+      (row): import("./types").ReceiptItemRow => ({
+        id: String(row.id),
+        expenseId: String(row.expense_id),
+        position: Number(row.position),
+        name: String(row.name),
+        quantity: Number(row.quantity),
+        unitCents: Number(row.unit_cents),
+        lineCents: Number(row.line_cents),
+      }),
+    );
+    const ids = items.map((item) => item.id);
+    const assignments = ids.length
+      ? (
+          await rows<Row>(this.sb().from("receipt_assignments").select("*").in("item_id", ids))
+        ).map(
+          (row): import("./types").ReceiptAssignmentRow => ({
+            itemId: String(row.item_id),
+            personId: String(row.person_id),
+            units: row.units === null || row.units === undefined ? null : Number(row.units),
+          }),
+        )
+      : [];
+    const stored: import("./types").StoredReceipt = {
+      header: {
+        expenseId: String(header.expense_id),
+        merchant: (header.merchant as string | null) ?? null,
+        taxCents: Number(header.tax_cents),
+        tipCents: Number(header.tip_cents),
+        discountCents: Number(header.discount_cents),
+        adjustmentMode: header.adjustment_mode === "even" ? "even" : "proportional",
+      },
+      items,
+      assignments,
+    };
+    return stored;
+  }
+
+  async replaceReceipt(receipt: import("./types").StoredReceipt) {
+    const sb = this.sb();
+    await ok(sb.from("receipt_items").delete().eq("expense_id", receipt.header.expenseId));
+    await ok(
+      sb.from("receipts").upsert({
+        expense_id: receipt.header.expenseId,
+        merchant: receipt.header.merchant,
+        tax_cents: receipt.header.taxCents,
+        tip_cents: receipt.header.tipCents,
+        discount_cents: receipt.header.discountCents,
+        adjustment_mode: receipt.header.adjustmentMode,
+      }),
+    );
+    if (receipt.items.length) {
+      await ok(
+        sb.from("receipt_items").insert(
+          receipt.items.map((item) => ({
+            id: item.id,
+            expense_id: item.expenseId,
+            position: item.position,
+            name: item.name,
+            quantity: item.quantity,
+            unit_cents: item.unitCents,
+            line_cents: item.lineCents,
+          })),
+        ),
+      );
+    }
+    if (receipt.assignments.length) {
+      await ok(
+        sb.from("receipt_assignments").insert(
+          receipt.assignments.map((row) => ({
+            item_id: row.itemId,
+            person_id: row.personId,
+            units: row.units,
+          })),
+        ),
+      );
+    }
   }
 
   async softDeleteExpense(id: string, activity: Activity) {

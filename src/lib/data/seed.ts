@@ -236,6 +236,9 @@ export function buildSeed(now = new Date("2026-12-06T18:00:00.000Z")): Db {
     payers: packed.flatMap((item) => item.payers),
     shares: packed.flatMap((item) => item.shares),
     payments: [],
+    receipts: [],
+    receiptItems: [],
+    receiptAssignments: [],
     activity: packed.map((item) => item.activity),
     events: [],
   };

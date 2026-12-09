@@ -49,6 +49,9 @@ export class MockRepo implements Repo {
       const raw = await readFile(this.file, "utf8");
       const parsed = JSON.parse(raw) as Db;
       if (parsed.version !== 2) throw new Error("version");
+      parsed.receipts ??= [];
+      parsed.receiptItems ??= [];
+      parsed.receiptAssignments ??= [];
       this.db = parsed;
     } catch {
       this.db = buildSeed();
@@ -198,6 +201,13 @@ export class MockRepo implements Repo {
         if (activity.actorPersonId === fromId) activity.actorPersonId = intoId;
         activity.visiblePersonIds = [...new Set(activity.visiblePersonIds.map((id) => (id === fromId ? intoId : id)))];
       }
+      const assignments = [...(db.receiptAssignments ?? [])];
+      db.receiptAssignments = [];
+      for (const row of assignments) {
+        const personId = row.personId === fromId ? intoId : row.personId;
+        const existing = db.receiptAssignments.find((item) => item.itemId === row.itemId && item.personId === personId);
+        if (!existing) db.receiptAssignments.push({ ...row, personId });
+      }
       db.people = db.people.filter((item) => item.id !== fromId);
     });
   }
@@ -314,6 +324,32 @@ export class MockRepo implements Repo {
       db.payers = db.payers.filter((payer) => payer.expenseId !== expense.id).concat(payers);
       db.shares = db.shares.filter((share) => share.expenseId !== expense.id).concat(shares);
       db.activity.push(activity);
+    });
+  }
+
+  receiptFor(expenseId: string) {
+    return this.run((db) => {
+      const header = db.receipts.find((item) => item.expenseId === expenseId);
+      if (!header) return null;
+      const items = db.receiptItems.filter((item) => item.expenseId === expenseId).sort((a, b) => a.position - b.position);
+      const ids = new Set(items.map((item) => item.id));
+      return {
+        header,
+        items,
+        assignments: db.receiptAssignments.filter((row) => ids.has(row.itemId)),
+      };
+    });
+  }
+
+  replaceReceipt(receipt: { header: Db["receipts"][number]; items: Db["receiptItems"]; assignments: Db["receiptAssignments"] }) {
+    return this.run((db) => {
+      const previous = new Set(db.receiptItems.filter((item) => item.expenseId === receipt.header.expenseId).map((item) => item.id));
+      db.receipts = db.receipts.filter((item) => item.expenseId !== receipt.header.expenseId);
+      db.receiptItems = db.receiptItems.filter((item) => item.expenseId !== receipt.header.expenseId);
+      db.receiptAssignments = db.receiptAssignments.filter((row) => !previous.has(row.itemId));
+      db.receipts.push(receipt.header);
+      db.receiptItems.push(...receipt.items);
+      db.receiptAssignments.push(...receipt.assignments);
     });
   }
 
