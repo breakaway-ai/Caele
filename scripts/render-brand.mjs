@@ -1,6 +1,5 @@
 /**
- * Renders the Cáele mark: a coin split into a cream upper half and a mango
- * lower half, slid slightly apart so the open ring reads as a lowercase c.
+ * Renders the Cáele mark: three coins (emerald, mango, coral) coming together.
  * Run from the repo root: node scripts/render-brand.mjs
  * Uses sharp, which Next already depends on.
  */
@@ -9,53 +8,39 @@ import { dirname, join } from "node:path";
 import sharp from "sharp";
 
 const EMERALD = "#007247";
-const CREAM = "#F4EFE4";
 const MANGO = "#ED9E2F";
-const SHADOW = "#04281C";
-const TINTA = "#0d2d25";
+const CORAL = "#A93622";
+const CREAM = "#F4EFE4";
 const PAPEL = "#fbfaf4";
+const TINTA = "#0d2d25";
 
-const deg = (d) => (d * Math.PI) / 180;
+const coins = [
+  { cx: 158, cy: 324, r: 102, fill: EMERALD },
+  { cx: 354, cy: 324, r: 102, fill: MANGO },
+  { cx: 256, cy: 164, r: 96, fill: CORAL },
+];
 
-function ring(R, r, a0, a1) {
-  const point = (radius, angle) => [radius * Math.cos(angle), -radius * Math.sin(angle)];
-  const span = ((a1 - a0) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-  const large = span > Math.PI ? 1 : 0;
-  const [x0, y0] = point(R, a0);
-  const [x1, y1] = point(R, a1);
-  const [x2, y2] = point(r, a1);
-  const [x3, y3] = point(r, a0);
-  const n = (value) => value.toFixed(2);
-  return `M ${n(x0)} ${n(y0)} A ${R} ${R} 0 ${large} 0 ${n(x1)} ${n(y1)} L ${n(x2)} ${n(y2)} A ${r} ${r} 0 ${large} 1 ${n(x3)} ${n(y3)} Z`;
-}
-
-const creamPath = ring(204, 108, deg(44), deg(170));
-const mangoPath = ring(204, 108, deg(174), deg(316));
-const creamShift = [6, -7];
-const mangoShift = [-7, 8];
-
-function pieces(scale) {
-  const draw = (d, fill, [dx, dy]) =>
-    `<g filter="url(#lift)"><path d="${d}" fill="${fill}" transform="translate(${dx} ${dy})"/></g>`;
-  return `<g transform="translate(256 256) scale(${scale})">
-    ${draw(mangoPath, MANGO, mangoShift)}
-    ${draw(creamPath, CREAM, creamShift)}
-  </g>`;
-}
-
-function defs() {
-  return `<defs>
-    <filter id="lift" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0" dy="9" stdDeviation="6" flood-color="${SHADOW}" flood-opacity="0.4"/>
-    </filter>
-  </defs>`;
+function coinMarkup(scale = 1) {
+  const body = coins
+    .map((coin) => {
+      const cx = (256 + (coin.cx - 256) * scale).toFixed(2);
+      const cy = (256 + (coin.cy - 256) * scale).toFixed(2);
+      const r = (coin.r * scale).toFixed(2);
+      const band = (coin.r * scale * 0.62).toFixed(2);
+      const core = (coin.r * scale * 0.4).toFixed(2);
+      return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${coin.fill}"/>
+        <circle cx="${cx}" cy="${cy}" r="${band}" fill="${CREAM}"/>
+        <circle cx="${cx}" cy="${cy}" r="${core}" fill="${coin.fill}"/>`;
+    })
+    .join("");
+  return body;
 }
 
 function iconSvg({ rounded, scale }) {
   const bg = rounded
-    ? `<rect width="512" height="512" rx="118" fill="${EMERALD}"/>`
-    : `<rect width="512" height="512" fill="${EMERALD}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${defs()}${bg}${pieces(scale)}</svg>`;
+    ? `<rect width="512" height="512" rx="118" fill="${PAPEL}"/>`
+    : `<rect width="512" height="512" fill="${PAPEL}"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${bg}${coinMarkup(scale)}</svg>`;
 }
 
 async function png(svg, size, file) {
@@ -67,7 +52,7 @@ async function png(svg, size, file) {
 const root = process.cwd();
 const rounded = iconSvg({ rounded: true, scale: 1 });
 const square = iconSvg({ rounded: false, scale: 1 });
-const maskable = iconSvg({ rounded: false, scale: 0.7 });
+const maskable = iconSvg({ rounded: false, scale: 0.72 });
 
 writeFileSync(join(root, "src/app/icon.svg"), `${rounded}\n`);
 await png(square, 180, join(root, "src/app/apple-icon.png"));
@@ -75,28 +60,33 @@ await png(rounded, 192, join(root, "public/icons/icon-192.png"));
 await png(rounded, 512, join(root, "public/icons/icon-512.png"));
 await png(maskable, 512, join(root, "public/icons/icon-maskable-512.png"));
 
-const iconPng = await sharp(Buffer.from(rounded)).resize(430, 430).png().toBuffer();
+const iconPng = await sharp(Buffer.from(rounded)).resize(420, 420).png().toBuffer();
 const ogSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
   <rect width="1200" height="630" fill="${PAPEL}"/>
   <rect width="1200" height="18" fill="${EMERALD}"/>
-  <text x="620" y="250" font-family="Inter" font-weight="700" font-size="108" fill="${TINTA}">Cáele</text>
-  <text x="624" y="340" font-family="Inter" font-weight="700" font-size="52" fill="${TINTA}">Pon tu parte.</text>
-  <text x="624" y="408" font-family="Inter" font-weight="700" font-size="52" fill="${EMERALD}">Cobra la tuya.</text>
-  <rect x="624" y="460" width="292" height="56" rx="28" fill="${MANGO}"/>
-  <text x="656" y="497" font-family="Inter" font-weight="700" font-size="24" fill="${TINTA}">Se salda con CoDi</text>
+  <text x="600" y="250" font-family="Inter" font-weight="600" font-size="96" fill="${TINTA}">C<tspan fill="${MANGO}">á</tspan>ele</text>
+  <text x="604" y="340" font-family="Inter" font-weight="600" font-size="48" fill="${TINTA}">Pon tu parte.</text>
+  <text x="604" y="404" font-family="Inter" font-weight="600" font-size="48" fill="${EMERALD}">Cobra la tuya.</text>
+  <rect x="604" y="452" width="292" height="56" rx="28" fill="${MANGO}"/>
+  <text x="636" y="488" font-family="Inter" font-weight="600" font-size="24" fill="${TINTA}">Se salda con CoDi</text>
 </svg>`;
 await sharp(Buffer.from(ogSvg))
-  .composite([{ input: iconPng, left: 78, top: 100 }])
+  .composite([{ input: iconPng, left: 72, top: 105 }])
   .png()
   .toFile(join(root, "public/og.png"));
 console.log("public/og.png");
 
+const coinLiteral = coins
+  .map((coin) => `  { cx: ${coin.cx}, cy: ${coin.cy}, r: ${coin.r}, fill: "${coin.fill}" },`)
+  .join("\n");
+
 writeFileSync(
   join(root, "src/components/mark-paths.ts"),
-  `/** Split-coin mark. Regenerated by scripts/render-brand.mjs. */
-export const creamPath = "${creamPath}";
-export const mangoPath = "${mangoPath}";
-export const creamShift = "translate(${creamShift[0]} ${creamShift[1]})";
-export const mangoShift = "translate(${mangoShift[0]} ${mangoShift[1]})";
+  `/** Three coins coming together. Regenerated by scripts/render-brand.mjs. */
+export const coins = [
+${coinLiteral}
+] as const;
+
+export const coinCream = "${CREAM}";
 `,
 );

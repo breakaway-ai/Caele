@@ -1,22 +1,18 @@
-import { useId } from "react";
 import Link from "next/link";
 import { cn } from "cn";
-import { creamPath, creamShift, mangoPath, mangoShift } from "@/components/mark-paths";
+import { coinCream, coins } from "@/components/mark-paths";
 
+/** Three coins — emerald, mango, coral — meeting in the middle. No letterform. */
 export function Mark({ className }: { className?: string }) {
-  const filterId = `caele-lift-${useId().replace(/:/g, "")}`;
   return (
     <svg viewBox="0 0 512 512" className={cn("shrink-0", className)} aria-hidden>
-      <defs>
-        <filter id={filterId} x="-40%" y="-40%" width="180%" height="180%">
-          <feDropShadow dx="0" dy="9" stdDeviation="6" floodColor="#04281C" floodOpacity="0.4" />
-        </filter>
-      </defs>
-      <rect width="512" height="512" rx="118" fill="#007247" />
-      <g transform="translate(256 256)" filter={`url(#${filterId})`}>
-        <path d={mangoPath} fill="#ED9E2F" transform={mangoShift} />
-        <path d={creamPath} fill="#F4EFE4" transform={creamShift} />
-      </g>
+      {coins.map((coin) => (
+        <g key={coin.fill}>
+          <circle cx={coin.cx} cy={coin.cy} r={coin.r} fill={coin.fill} />
+          <circle cx={coin.cx} cy={coin.cy} r={coin.r * 0.62} fill={coinCream} />
+          <circle cx={coin.cx} cy={coin.cy} r={coin.r * 0.4} fill={coin.fill} />
+        </g>
+      ))}
     </svg>
   );
 }
@@ -43,10 +39,12 @@ export function Wordmark({
     <Link
       href={href}
       prefetch={prefetch}
-      className={cn("inline-flex items-center gap-2 font-semibold tracking-tight text-foreground", tone.text, className)}
+      className={cn("inline-flex items-center gap-2 font-semibold text-foreground", tone.text, className)}
     >
       <Mark className={tone.icon} />
-      Cáele
+      <span>
+        C<span className="text-mango-paint">á</span>ele
+      </span>
     </Link>
   );
 }

@@ -31,7 +31,7 @@ export const metadata: Metadata = {
         url: "/og.png",
         width: 1200,
         height: 630,
-        alt: "Cáele: ícono de la moneda partida y el lema Pon tu parte, cobra la tuya.",
+        alt: "Cáele: tres monedas, esmeralda, mango y coral, y el lema Pon tu parte, cobra la tuya.",
       },
     ],
   },
