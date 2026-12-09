@@ -438,7 +438,7 @@ export function ExpenseForm({
                   })
                 }
                 className={cn(
-                  "flex h-[4.25rem] w-[4.7rem] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 text-[0.7rem] font-semibold leading-tight focus-visible:ring-3 focus-visible:ring-ring/50",
+                  "flex h-[4.25rem] w-[4.7rem] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 text-[0.7rem] font-semibold leading-tight transition-[background-color,color,border-color,transform] duration-200 ease-out focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98]",
                   on ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-muted",
                 )}
               >
@@ -511,7 +511,7 @@ export function ExpenseForm({
         <div className={cn("mt-4 grid gap-2", groupId && "sm:grid-cols-2")}>
           <label
             htmlFor="receipt"
-            className="flex cursor-pointer flex-col items-start gap-1 rounded-2xl border border-dashed border-primary/50 bg-primary/5 px-4 py-3 text-left hover:bg-primary/10"
+            className="flex cursor-pointer flex-col items-start gap-1 rounded-2xl border border-dashed border-primary/50 bg-primary/5 px-4 py-3 text-left transition-colors duration-200 hover:bg-primary/10"
           >
             <span className="flex items-center gap-2 font-semibold">
               <ScanLine className="size-4 text-primary" aria-hidden />
@@ -586,7 +586,7 @@ export function ExpenseForm({
                     setPayerOpen(true);
                   }
                 }}
-                className="inline-flex h-11 items-center gap-2 rounded-full border bg-background py-1 pr-2.5 pl-1 font-semibold focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex h-11 items-center gap-2 rounded-full border bg-background py-1 pr-2.5 pl-1 font-semibold transition-[background-color,transform] duration-200 ease-out focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98]"
               >
                 {payer ? <PersonAvatar name={payer.name} id={payer.id} /> : null}
                 <span>{payerId === meId ? "tú" : payer ? firstName(payer.name) : "alguien"}</span>
@@ -695,7 +695,7 @@ export function ExpenseForm({
                 onClick={() => chooseMode(item.id)}
                 onKeyDown={(event) => moveRadio(event, index, MODES, (id) => chooseMode(id as SplitMode))}
                 className={cn(
-                  "min-h-11 rounded-xl px-2 py-2 text-sm font-semibold focus-visible:ring-3 focus-visible:ring-ring/50",
+                  "min-h-11 rounded-xl px-2 py-2 text-sm font-semibold transition-[background-color,color,transform] duration-200 ease-out focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98]",
                   on ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground hover:bg-background/80",
                 )}
               >
@@ -719,7 +719,7 @@ export function ExpenseForm({
               aria-pressed={involved.length === people.length}
               onClick={() => setEveryone(true)}
               className={cn(
-                "rounded-full px-3 py-1.5 text-xs font-semibold",
+                "rounded-full px-3 py-1.5 text-xs font-semibold transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.98]",
                 involved.length === people.length ? "bg-primary text-primary-foreground" : "bg-muted",
               )}
             >
@@ -729,7 +729,7 @@ export function ExpenseForm({
               type="button"
               aria-pressed={involved.length === 0}
               onClick={() => setEveryone(false)}
-              className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", involved.length === 0 ? "bg-primary text-primary-foreground" : "bg-muted")}
+              className={cn("rounded-full px-3 py-1.5 text-xs font-semibold transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.98]", involved.length === 0 ? "bg-primary text-primary-foreground" : "bg-muted")}
             >
               Nadie
             </button>
@@ -785,9 +785,9 @@ export function ExpenseForm({
                   />
                   <span
                     aria-hidden
-                    className="relative block h-7 w-12 rounded-full bg-input transition-colors peer-checked:bg-primary peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-checked:[&>span]:translate-x-5"
+                    className="relative block h-7 w-12 rounded-full bg-input transition-colors duration-200 peer-checked:bg-primary peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-checked:[&>span]:translate-x-5"
                   >
-                    <span className="absolute top-0.5 left-0.5 size-6 rounded-full bg-background shadow-sm ring-1 ring-border transition-transform" />
+                    <span className="absolute top-0.5 left-0.5 size-6 rounded-full bg-background shadow-sm ring-1 ring-border transition-transform duration-200 ease-out" />
                   </span>
                 </label>
               </li>
