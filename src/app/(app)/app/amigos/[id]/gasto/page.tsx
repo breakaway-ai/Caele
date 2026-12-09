@@ -3,17 +3,16 @@ import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/current";
 import { todayMX } from "@/lib/domain/time";
 import { db } from "@/lib/service/common";
-import { ensurePerson } from "@/lib/service/people";
+import { loadPerson } from "@/lib/service/people";
 import { ExpenseForm } from "@/components/expense-form";
 import { expenseAction } from "@/server/actions";
 
 export default async function GastoAmigoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const profile = await requireProfile();
-  const me = await ensurePerson(profile);
-  const other = await db().person(id);
+  const me = await loadPerson(profile);
+  const [other, friends] = await Promise.all([db().person(id), db().friendships(profile.id)]);
   if (!other || other.id === me.id) notFound();
-  const friends = await db().friendships(profile.id);
   if (!friends.some((row) => row.personId === other.id)) notFound();
   return (
     <div className="flex flex-col gap-4">

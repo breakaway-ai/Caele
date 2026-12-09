@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/current";
 import { db } from "@/lib/service/common";
-import { ensurePerson } from "@/lib/service/people";
+import { loadPerson } from "@/lib/service/people";
 import { ExpenseForm, type ExpenseInitial } from "@/components/expense-form";
 import { expenseAction } from "@/server/actions";
 
@@ -17,14 +17,15 @@ export default async function EditarGastoPage({
 }) {
   const { id, expenseId } = await params;
   const profile = await requireProfile();
-  const me = await ensurePerson(profile);
-  if (!(await db().memberInGroup(id, me.id))) notFound();
-  const expense = await db().expense(expenseId);
+  const me = await loadPerson(profile);
+  const [expense, members] = await Promise.all([db().expense(expenseId), db().members(id)]);
   if (!expense || expense.deletedAt || expense.groupId !== id) notFound();
-  const members = await db().members(id);
-  const people = await db().people(members.map((item) => item.personId));
-  const payers = await db().payersFor([expense.id]);
-  const shares = await db().sharesFor([expense.id]);
+  if (!members.some((member) => member.personId === me.id)) notFound();
+  const [people, payers, shares] = await Promise.all([
+    db().people(members.map((item) => item.personId)),
+    db().payersFor([expense.id]),
+    db().sharesFor([expense.id]),
+  ]);
   const values: Record<string, string> = {};
   for (const share of shares) {
     if (share.exactCents !== null) values[`exact_${share.personId}`] = pesos(share.exactCents);

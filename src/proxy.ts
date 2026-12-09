@@ -26,17 +26,28 @@ export async function proxy(request: NextRequest) {
   const supabase = createServerClient(url, anon, {
     cookies: {
       getAll: () => request.cookies.getAll(),
-      setAll: (all) => {
+      setAll: (all, headers) => {
         for (const { name, value } of all) request.cookies.set(name, value);
         response = NextResponse.next({ request });
         for (const { name, value, options } of all) response.cookies.set(name, value, options);
+        for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);
       },
     },
   });
-  const { data } = await supabase.auth.getUser();
-  const gated = gate(request, pathname, Boolean(data.user));
-  if (gated.headers.get("location")) return gated;
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = typeof data?.claims?.sub === "string" && data.claims.sub.length > 0;
+  const gated = gate(request, pathname, signedIn);
+  if (gated.headers.get("location")) return carrySession(response, gated);
   return response;
+}
+
+function carrySession(from: NextResponse, to: NextResponse) {
+  for (const cookie of from.cookies.getAll()) to.cookies.set(cookie);
+  for (const header of ["cache-control", "expires", "pragma"]) {
+    const value = from.headers.get(header);
+    if (value) to.headers.set(header, value);
+  }
+  return to;
 }
 
 function gate(request: NextRequest, pathname: string, signedIn: boolean) {

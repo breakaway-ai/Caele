@@ -171,6 +171,7 @@ export type Repo = {
   updateGroup(group: Group): Promise<void>;
 
   members(groupId: string): Promise<GroupMember[]>;
+  membersInGroups(groupIds: string[]): Promise<GroupMember[]>;
   membershipsForPerson(personId: string): Promise<GroupMember[]>;
   memberInGroup(groupId: string, personId: string): Promise<GroupMember | null>;
   insertMember(member: GroupMember): Promise<void>;
@@ -192,7 +193,7 @@ export type Repo = {
   insertPayment(payment: Payment): Promise<void>;
   updatePayment(payment: Payment): Promise<void>;
 
-  activityFor(personId: string, limit: number): Promise<Activity[]>;
+  activityFor(personId: string, limit: number, knownGroupIds?: string[]): Promise<Activity[]>;
   insertActivity(activity: Activity): Promise<void>;
 
   recordEvent(event: PeyEventRow): Promise<boolean>;

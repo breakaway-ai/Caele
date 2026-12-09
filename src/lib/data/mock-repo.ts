@@ -251,6 +251,10 @@ export class MockRepo implements Repo {
     return this.run((db) => db.members.filter((member) => member.groupId === groupId));
   }
 
+  membersInGroups(groupIds: string[]) {
+    return this.run((db) => db.members.filter((member) => groupIds.includes(member.groupId)));
+  }
+
   membershipsForPerson(personId: string) {
     return this.run((db) => db.members.filter((member) => member.personId === personId));
   }
@@ -361,9 +365,11 @@ export class MockRepo implements Repo {
     });
   }
 
-  activityFor(personId: string, limit: number) {
+  activityFor(personId: string, limit: number, knownGroupIds?: string[]) {
     return this.run((db) => {
-      const groups = new Set(db.members.filter((member) => member.personId === personId).map((member) => member.groupId));
+      const groups = new Set(
+        knownGroupIds ?? db.members.filter((member) => member.personId === personId).map((member) => member.groupId),
+      );
       return db.activity
         .filter((item) => (item.groupId && groups.has(item.groupId)) || item.visiblePersonIds.includes(personId))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))

@@ -1,18 +1,31 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/current";
 import { homeFor } from "@/lib/service/home";
 import { Money } from "@/components/money";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { AddFriendForm } from "./add-friend-form";
 
-export default async function AmigosPage() {
-  const profile = await requireProfile();
-  const home = await homeFor(profile);
+export default function AmigosPage() {
   return (
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Amigos</h1>
         <p className="text-sm text-muted-foreground">El saldo junta lo de todos los grupos en los que coinciden.</p>
       </div>
+      <Suspense fallback={<PageSkeleton />}>
+        <FriendList />
+      </Suspense>
+      <AddFriendForm />
+    </div>
+  );
+}
+
+async function FriendList() {
+  const profile = await requireProfile();
+  const home = await homeFor(profile);
+  return (
+    <>
       {home.friends.length === 0 ? (
         <p className="rounded-2xl border border-dashed px-4 py-6 text-sm text-muted-foreground">
           Todavía no hay nadie. Agrega a una persona o crea un grupo.
@@ -37,7 +50,6 @@ export default async function AmigosPage() {
           ))}
         </ul>
       )}
-      <AddFriendForm />
-    </div>
+    </>
   );
 }

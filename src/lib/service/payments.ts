@@ -8,7 +8,7 @@ import { signedPaymentRequest } from "@/lib/pey/sign";
 import { handlePeyEvent, verifyPeyWebhook, type PeyEvent, type WebhookCharge, type WebhookRepo } from "@/lib/pey/webhook";
 import { AppError, db, requireGroupAccess } from "./common";
 import { edgeAmount, ledger } from "./ledger";
-import { ensurePerson } from "./people";
+import { ensurePerson, loadPerson } from "./people";
 
 const LOOKUP_GRACE_MS = 60 * 60 * 1000;
 
@@ -19,10 +19,12 @@ export async function debtInContext(groupId: string | null, fromId: string, toId
 
 async function loadLedger(groupId: string | null, focus: string[]) {
   if (groupId) {
-    const group = await db().group(groupId);
+    const [group, members, expenses] = await Promise.all([
+      db().group(groupId),
+      db().members(groupId),
+      db().expensesInGroups([groupId]),
+    ]);
     if (!group) throw new AppError("No encontramos el grupo.");
-    const members = await db().members(groupId);
-    const expenses = await db().expensesInGroups([groupId]);
     const ids = expenses.map((expense) => expense.id);
     const [payers, shares, payments] = await Promise.all([
       db().payersFor(ids),
@@ -258,8 +260,11 @@ export async function paymentView(profile: Profile, paymentId: string) {
   if (!payment) throw new AppError("No encontramos el pago.");
   await assertCanSee(profile, payment);
   payment = await reconcile(payment);
-  const [debtor, creditor] = await Promise.all([mustPerson(payment.debtorPersonId), mustPerson(payment.creditorPersonId)]);
-  const me = await ensurePerson(profile);
+  const [debtor, creditor, me] = await Promise.all([
+    mustPerson(payment.debtorPersonId),
+    mustPerson(payment.creditorPersonId),
+    loadPerson(profile),
+  ]);
   return {
     payment,
     debtor,
@@ -272,7 +277,7 @@ export async function paymentView(profile: Profile, paymentId: string) {
 }
 
 async function assertCanSee(profile: Profile, payment: Payment) {
-  const me = await ensurePerson(profile);
+  const me = await loadPerson(profile);
   if (me.id === payment.debtorPersonId || me.id === payment.creditorPersonId) return;
   if (payment.groupId) {
     await requireGroupAccess(profile, payment.groupId);

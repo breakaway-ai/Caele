@@ -1,8 +1,8 @@
-import type { Group, Person, Profile } from "@/lib/data/types";
+import type { Expense, Group, GroupMember, Person, Profile } from "@/lib/data/types";
 import type { SimplifiedTransfer } from "@/lib/domain/debts";
-import { db } from "./common";
+import { AppError, db, requireGroupAccess } from "./common";
 import { ledger } from "./ledger";
-import { ensurePerson } from "./people";
+import { loadPerson } from "./people";
 
 export type FriendLine = {
   person: Person;
@@ -18,27 +18,36 @@ export type GroupCard = {
 };
 
 export async function homeFor(profile: Profile) {
-  const me = await ensurePerson(profile);
-  const groups = await db().groupsForPerson(me.id);
+  const me = await loadPerson(profile);
+  const [groups, friendRows, loose, loosePayments] = await Promise.all([
+    db().groupsForPerson(me.id),
+    db().friendships(profile.id),
+    db().expensesLooseFor(me.id),
+    db().paymentsLooseFor(me.id),
+  ]);
   const groupIds = groups.map((group) => group.id);
-  const memberships = (await Promise.all(groups.map((group) => db().members(group.id)))).flat();
-  const expenses = await db().expensesInGroups(groupIds);
-  const loose = await db().expensesLooseFor(me.id);
+  const [memberships, expenses, groupPayments, activity] = await Promise.all([
+    db().membersInGroups(groupIds),
+    db().expensesInGroups(groupIds),
+    db().paymentsForGroups(groupIds),
+    db().activityFor(me.id, 30, groupIds),
+  ]);
   const expenseIds = [...expenses, ...loose].map((expense) => expense.id);
-  const [payers, shares, groupPayments, loosePayments, activity, friendRows] = await Promise.all([
+  const knownIds = [...new Set([me.id, ...memberships.map((member) => member.personId), ...friendRows.map((row) => row.personId)])];
+  const [payers, shares, knownPeople] = await Promise.all([
     db().payersFor(expenseIds),
     db().sharesFor(expenseIds),
-    db().paymentsForGroups(groupIds),
-    db().paymentsLooseFor(me.id),
-    db().activityFor(me.id, 30),
-    db().friendships(profile.id),
+    db().people(knownIds),
   ]);
 
-  const personIds = new Set<string>([me.id, ...memberships.map((member) => member.personId), ...friendRows.map((row) => row.personId)]);
+  const personIds = new Set<string>(knownIds);
   for (const payer of payers) personIds.add(payer.personId);
   for (const share of shares) personIds.add(share.personId);
-  const people = await db().people([...personIds]);
-  const byId = new Map(people.map((person) => [person.id, person]));
+  const byId = new Map(knownPeople.map((person) => [person.id, person]));
+  const missing = [...personIds].filter((id) => !byId.has(id));
+  if (missing.length) {
+    for (const person of await db().people(missing)) byId.set(person.id, person);
+  }
 
   const cards: GroupCard[] = groups.map((group) => {
     const members = memberships.filter((member) => member.groupId === group.id);
@@ -107,20 +116,43 @@ export async function homeFor(profile: Profile) {
   const friends = [...friendMap.values()].sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents) || a.person.displayName.localeCompare(b.person.displayName, "es"));
   const owedToYou = friends.reduce((acc, friend) => acc + Math.max(0, friend.cents), 0);
   const youOwe = friends.reduce((acc, friend) => acc + Math.max(0, -friend.cents), 0);
-  return { me, profile, cards, friends, owedToYou, youOwe, activity, people: byId };
+  return { me, profile, cards, friends, owedToYou, youOwe, activity, people: byId, expenses, memberships };
+}
+
+export async function activityFeed(profile: Profile) {
+  const me = await loadPerson(profile);
+  return db().activityFor(me.id, 30);
 }
 
 export async function groupDetail(profile: Profile, groupId: string) {
   const home = await homeFor(profile);
   const card = home.cards.find((item) => item.group.id === groupId);
   if (!card) {
-    const { requireGroupAccess } = await import("./common");
     await requireGroupAccess(profile, groupId);
+    const group = await db().group(groupId);
+    if (!group) throw new AppError("No encontramos el grupo.");
+    const expenses = (await db().expensesInGroups([group.id])).sort((a, b) => b.spentOn.localeCompare(a.spentOn));
+    const members = await db().members(group.id);
+    const people = await db().people(members.map((member) => member.personId));
+    return { ...home, group, card, expenses, members, people };
   }
-  const group = card?.group ?? (await db().group(groupId));
-  if (!group) throw new (await import("./common")).AppError("No encontramos el grupo.");
-  const expenses = (await db().expensesInGroups([group.id])).sort((a, b) => b.spentOn.localeCompare(a.spentOn));
-  const members = await db().members(group.id);
-  const people = await db().people(members.map((member) => member.personId));
-  return { ...home, group, card, expenses, members, people };
+  return {
+    ...home,
+    group: card.group,
+    card,
+    expenses: expensesFor(home.expenses, card.group.id),
+    members: home.memberships.filter((member) => member.groupId === card.group.id),
+    people: peopleFor(home.memberships, home.people, card.group.id),
+  };
+}
+
+function expensesFor(expenses: Expense[], groupId: string) {
+  return expenses.filter((expense) => expense.groupId === groupId).sort((a, b) => b.spentOn.localeCompare(a.spentOn));
+}
+
+function peopleFor(memberships: GroupMember[], people: Map<string, Person>, groupId: string) {
+  return memberships
+    .filter((member) => member.groupId === groupId)
+    .map((member) => people.get(member.personId))
+    .filter((person): person is Person => !!person);
 }
