@@ -1,143 +1,112 @@
+<p align="center">
+  <img src="docs/readme/palma.png" alt="Palma abierta que recibe una moneda." width="160">
+</p>
+
 # Cáele
 
 **Cuentas claras, amistades largas.**
 
-Cáele parte gastos como Splitwise y los salda con CoDi. Alguien apunta lo que pagó, el grupo ve quién le debe a quién, y quien debe paga desde su app de banco. El dinero entra a la CLABE de quien lo recibe. Cáele no lo retiene.
+Cáele parte la cuenta del viaje, la renta o la cena y la cobra con CoDi. Alguien apunta lo que pagó, el grupo ve quién le debe a quién, y quien debe paga desde la app de su banco. El dinero entra a la CLABE de quien lo recibe. Cáele no lo retiene.
 
-Hecho para el Hackatón México 2026 (pey, AI Builders México y SpaceXAI). Corre en local sin credenciales de Supabase ni de pey.
+Hecho para el Hackatón México 2026.
 
-## Cómo levantarlo
+- Apuntas el gasto y cómo se parte.
+- El grupo ve **te deben** y **debes**.
+- Quien debe recibe un cobro CoDi en su banco, con QR de respaldo, a través del API de pey.
+- El saldo se mueve cuando pey avisa el pago y el monto coincide.
 
-```bash
-cp .env.example .env.local
-npm install
-npm run dev
-```
+La entrada es correo y contraseña, en [/entrar](https://caele-gamma.vercel.app/entrar). La contraseña de la demo no se escribe en este repositorio.
 
-Abre [http://localhost:3000](http://localhost:3000) y entra como **Vale**, **Ana** o **Luis** (`vale@caele.app`, `ana@caele.app`, `luis@caele.app`). La contraseña es `caele-demo`. Sofi Beltrán no tiene cuenta: está en el viaje a Oaxaca y se puede reclamar si alguien se registra con `sofi@caele.app`.
+## Qué hace
 
-```bash
-npm test
-npm run lint
-npm run typecheck
-```
+Cáele deja la cuenta clara y el cobro en el mismo lugar, sin comisión.
 
-## Qué hay adentro
+1. **La cuenta.** Te registras con correo y contraseña. El celular de 10 dígitos queda en el perfil: el push de CoDi lo necesita.
+2. **El grupo.** Amigos, roomies o el viaje. Quien todavía no tiene cuenta entra con nombre y correo o celular. Un enlace `/unirse/…` le deja reclamar su lugar al registrarse.
+3. **El gasto.** Quién pagó (una persona o varias), cuánto, de qué y cómo se parte: partes iguales, montos, porcentajes o partes. Se puede subir la foto del ticket. Con AI Gateway, la foto propone el monto; si no hay llave, el monto se escribe a mano y la foto igual se guarda. También se puede escanear el ticket renglón por renglón.
+4. **El saldo.** **Te deben** y **debes**, por grupo, por amigo y en total. Cada grupo puede simplificar las deudas para que haya menos transferencias.
+5. **Cobrar con CoDi.** Quien debe toca **Pagar con CoDi** o quien cobra toca **Cobrar con CoDi**. El push sale con `POST /codi/pn` y el QR con `POST /codi/qr`. El destino es la CLABE de quien recibe. Si ya se pagaron por fuera, **Registrar pago en efectivo** mueve el saldo. El pago CoDi solo queda saldado cuando llega el webhook firmado y el monto coincide.
 
-- Cuenta con correo y contraseña. El celular de 10 dígitos vive en el perfil porque el push de CoDi lo necesita. En mock, la sesión es una cookie firmada. Con Supabase, la contraseña vive en Auth (desactiva *Confirm email* para entrar al momento).
-- Amigos y grupos. Una persona puede estar solo con su nombre y correo o celular. Un enlace `/unirse/…` le deja reclamar ese lugar al registrarse.
-- Gastos en centavos: una o varias personas pagan; se parte en partes iguales, montos exactos, porcentajes o partes; se elige quién entra. Hay categoría, fecha, nota y foto de ticket. Con `AI_GATEWAY_API_KEY` la foto propone el monto. Se editan y se borran.
-- Saldos por grupo, por amigo y en total: **te deben** y **debes**. Cada grupo tiene el interruptor *Simplificar deudas*.
-- Actividad del grupo y de la cuenta.
-- Saldar de a dos. Quien debe toca **Pagar con CoDi** (push `POST /codi/pn` y QR `POST /codi/qr`). Quien cobra toca **Cobrar con CoDi** y el push le llega a quien debe. **Registrar pago en efectivo** apunta un pago fuera de CoDi. No hay una ronda en la que todo el grupo apruebe.
-- `PEY_MODE=mock` no llama a api.pey.mx. El botón **Simular pago CoDi** firma un webhook Standard Webhooks y pasa por el mismo handler que producción. `DEMO_CHARGE_CENTS=1` cobra un centavo y deja la deuda en pesos reales. El cobro dura 360 segundos, lo más corto que pey acepta.
+En la demo del hackatón cada cobro se hace a un centavo. El saldo del grupo se sigue viendo en pesos.
 
-La semilla trae *Viaje a Oaxaca* (Vale, Ana, Luis y Sofi) y *Depa* (Vale y Ana). Ana ya tiene CLABE activa en mock, así que Vale puede pagarle.
+<p align="center">
+  <img src="docs/readme/portada.png" alt="Portada de Cáele: Pon tu parte. Cobra la tuya." width="100%">
+</p>
+
+## Entrega del Hackatón México 2026
+
+El cierre es el 15 de diciembre de 2026 a las 23:59, hora de CDMX. El usuario y la contraseña de prueba no están en este documento: se entregan al enviar el proyecto, solo para el jurado.
+
+| Qué | Dónde |
+| --- | --- |
+| Demo pública | https://caele-gamma.vercel.app |
+| Entrar | https://caele-gamma.vercel.app/entrar |
+| Descripción del proyecto | [docs/entrega/descripcion.md](docs/entrega/descripcion.md) |
+| Instrucciones para probarlo | [docs/entrega/instrucciones-de-prueba.md](docs/entrega/instrucciones-de-prueba.md) |
+| Componentes previos y de terceros | [docs/entrega/componentes.md](docs/entrega/componentes.md) |
+| Integrantes | [docs/entrega/integrantes.md](docs/entrega/integrantes.md) |
+| Guion del video | [docs/entrega/guion-video.md](docs/entrega/guion-video.md) |
+| Índice de la entrega | [docs/entrega/README.md](docs/entrega/README.md) |
+
+<p align="center">
+  <img src="docs/readme/cuentas.png" alt="Inicio de la app: te deben y debes." width="100%">
+</p>
 
 ## Arquitectura
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, shadcn/ui. El cliente de pey sigue el de Pa' llevar: una API key, `bankAccountId` opcional, expiración de 360 s, timeout de 15 s, errores sin la llave ni el teléfono completo, y el QR dibujado en el servidor cuando el PNG de pey no sirve.
-
 ```
-src/lib/domain     división, deudas, simplificar, CLABE, teléfonos
-src/lib/pey        POST /codi/pn, /codi/qr, /bank-account, GET /transaction, webhooks
-src/lib/service    cuentas, grupos, gastos, saldos, cobros
-src/lib/data       MockRepo (JSON en .data/) o SupabaseRepo
-src/app/api/pey    webhook de pey
-src/app/api/recibos  lectura de tickets y la foto guardada
-src/app/api/dev/pey/confirm   solo si PEY_MODE=mock
+navegador ──▶ app ──▶ servicios ──▶ pey (CoDi push / QR / CLABE)
+                                    ▲
+banco del amigo ──▶ pey ──▶ /api/pey (webhook firmado) ──▶ saldo
 ```
 
-`DATA_MODE=mock` (el default) persiste en `.data/caele.json`. `DATA_MODE=supabase` usa el service role en el servidor, después de comprobar la sesión. Las políticas RLS dejan leer al miembro del grupo y no abren escritura al navegador: un cliente no puede marcar un pago ni cambiar la CLABE de otro.
+El dinero se maneja en centavos. La lectura del ticket, si hay llave, usa el AI SDK con Vercel AI Gateway. El modelo por defecto es `anthropic/claude-sonnet-5.5`.
 
-La pantalla del cobro se refresca cada 4 segundos. Si hay Supabase, también escucha Realtime en `payments`.
+| Carpeta | Qué hay |
+| --- | --- |
+| `src/lib/pey` | Cliente de pey: push, QR, CLABE, consulta y webhooks firmados. |
+| `src/lib/domain` | División, deudas, simplificar, CLABE y teléfonos. |
+| `src/lib/service` | Cuentas, grupos, gastos, saldos y cobros. |
+| `src/lib/data` | `MockRepo` (JSON en `.data/`) o `SupabaseRepo`. |
+| `src/lib/ai` | Lectura de la foto del ticket. |
+| `src/app/api/pey` | Webhook de pey. |
+| `src/app/api/recibos` | La foto del ticket. |
+| `src/app/api/dev/pey/confirm` | Simula el webhook. Solo existe con `PEY_MODE=mock`. |
+| `supabase/migrations` | Esquema de Postgres. El navegador no escribe: las políticas dejan leer al miembro del grupo. |
 
-## CoDi y pey: el dinero no se queda en Cáele
+<p align="center">
+  <img src="docs/readme/grupo.png" alt="Grupo Viaje a Oaxaca, con deudas y gastos." width="100%">
+</p>
 
-Un cobro de pey, si no dices otra cosa, entra a la cuenta CoDi ligada a la API key: la de la plataforma. Cáele no debe quedarse con el dinero. No hay en la API un payout SPEI para reenviarlo, y retenerlo sería custodia de fondos.
-
-pey sí deja registrar una CLABE y elegirla como destino de cada cobro:
-
-| Paso | Llamada | Para qué |
-| --- | --- | --- |
-| Alta | `POST /bank-account` con `alias`, `name`, `clabe`, `entity: PERSON` | La cuenta nace `PENDING` |
-| Estado | `GET /bank-account/{id}` y el webhook `bank.account.updated` | Pasa a `ACTIVE` (hasta 5 días hábiles) o `ERROR` (el webhook no avisa el error: hay que consultar) |
-| Push | `POST /codi/pn` | `amount` en pesos, `phoneNumber` de 10 dígitos, `concept`, `expiration` 360, `numRef` de 7 dígitos, `metadata.paymentId`, `bankAccountId` |
-| QR | `POST /codi/qr` | Mismos datos, `generateImage: true`. Cáele dibuja el QR con el `qrString` si el PNG no sirve |
-| Verdad | `GET /transaction/{id}` | `PENDING` o `PAID`. El webhook avisa; esta consulta confirma antes de dar por vencido un cobro |
-| Aviso | `codi.pn.payment_received`, `codi.qr.payment_received` | Standard Webhooks. Se deduplica por `webhook-id` |
-
-**Decisión:** una sola API key y una CLABE por persona. Cada cobro lleva el `bankAccountId` de quien recibe. Si esa cuenta no está `ACTIVE`, el cargo no sale. No hay un plan B que cobre a la cuenta de la plataforma.
-
-Qué no usamos: los links de pago. Liquidan a la cuenta de la API key y no aceptan `bankAccountId`.
-
-Tradeoffs:
-
-- Cáele nunca toca el dinero. Quien paga ve el concepto y el abono entra a la cuenta de su amigo.
-- Banxico tarda hasta 5 días hábiles en activar una CLABE nueva. Para el hackatón, `PEY_MODE=mock` la marca activa al momento.
-- pey publica una CLABE de prueba que se activa el mismo día (`012180015826225713`, a nombre de Ramón Orraca Lascurain). **Esos pagos no se devuelven.** Solo sirve con montos de un centavo (`DEMO_CHARGE_CENTS=1`) y hay que registrarla como cuenta de quien recibe.
-- La API no trae llave de idempotencia. No reintentamos un `POST` a ciegas. Guardamos el `transactionId` en cuanto pey responde. Si el push venció, `GET /transaction/{id}` confirma que sigue `PENDING` antes de crear otro. El webhook se procesa una vez por `webhook-id`; si fallamos a la mitad, borramos el evento y respondemos 500 para que pey reintente.
-- Un QR puede pagarse más de una vez. El segundo aviso queda como pago extra y no vuelve a saldar la deuda.
-- En demo, el monto que ve el grupo es el real y el que viaja a pey es `DEMO_CHARGE_CENTS`. El webhook se compara contra el monto cobrado, no contra la deuda.
-
-El cliente está alineado con Pa' llevar (`breakaway-ai/pa-llevar`): `src/lib/pey/client.ts`, `webhook.ts`, `sign.ts`, `qr-image.ts` y `scripts/smoke-charge.ts`.
-
-## Migración
-
-Aplica, en orden, en el SQL editor del proyecto `webnxjozppmkeuylsvdj`:
-
-1. `supabase/migrations/0001_init.sql` (si aún no está)
-2. `0002`, si ya la corriste en ese proyecto (columnas de aviso en approvals y transfers). No está en este repo.
-3. `supabase/migrations/0003_web_split.sql`
-
-`0003` es **destructiva con los datos de prueba**. Borra las tablas de WhatsApp y la resolución grupal (y con ellas las columnas de `0002`). Borra grupos, miembros, gastos y actividad, y los vuelve a crear para el modelo nuevo. Los perfiles se quedan: se les agrega `email` (copiado de Auth) y el celular deja de ser obligatorio. No la vuelvas a correr cuando ya haya grupos de verdad.
-
-En Authentication desactiva *Confirm email*, o deja `/auth/callback` en las Redirect URLs.
+## Desarrollo
 
 ```bash
-node scripts/seed-supabase.mjs
+npm install
+cp .env.example .env.local
+npm run dev
+npm test
+npm run typecheck
+npm run build
 ```
 
-Eso crea a Vale, Ana y Luis ya confirmados, con correo real (`vale@caele.app` y compañía). Los grupos, en Supabase, se arman desde la app. En mock no hace falta: la semilla se escribe sola la primera vez.
+Requiere Node.js 22 o superior. Con los valores de `.env.example` no hace falta Supabase ni pey: la primera visita crea `.data/caele.json`.
 
-El bucket privado `receipts` lo crea `0003`. Lo escribe el servidor con la service role.
+## Configuración
 
-## Variables
+1. **Local.** `DATA_MODE=mock` y `PEY_MODE=mock`. El botón **Simular pago CoDi** firma el mismo webhook que producción.
+2. **Supabase.** Aplica, en orden, `supabase/migrations/0001_init.sql`, `0003_web_split.sql`, `0004_receipt_items.sql`, `0005_receipt_extras.sql` y `0006_read_indexes.sql`. `0003` rearma grupos y gastos: no la vuelvas a correr cuando ya haya datos de verdad. En Authentication desactiva *Confirm email*, o deja `{APP_URL}/auth/callback` en las Redirect URLs. `node scripts/seed-supabase.mjs` crea las cuentas de la demo.
+3. **Variables.** Las de `.env.example`. `DEMO_CHARGE_CENTS=1` hace que el cobro a pey sea de un centavo y el grupo siga viendo el monto real. En Vercel, si `APP_URL` queda en localhost, el deploy usa `https://$VERCEL_PROJECT_PRODUCTION_URL`.
+4. **pey.** El webhook de la API key apunta a `https://TU_DOMINIO/api/pey` para `codi.pn.payment_received`, `codi.qr.payment_received` y `bank.account.updated`. El secreto va en `PEY_WEBHOOK_SECRET`.
 
-Están en `.env.example`, sin secretos.
+Cada cobro lleva el `bankAccountId` de quien recibe. Si esa CLABE no está `ACTIVE`, el cobro no sale: Cáele no usa la cuenta de la plataforma como alcancía. Banxico puede tardar hasta 5 días hábiles. En mock, registrar la CLABE la deja activa al momento. Un cobro dura 360 segundos, lo más corto que pey acepta.
 
-| Variable | Demo en Vercel | Para qué |
-| --- | --- | --- |
-| `DATA_MODE` | `supabase` | `mock` usa JSON local. `supabase` usa Postgres |
-| `NEXT_PUBLIC_SUPABASE_URL` | `https://webnxjozppmkeuylsvdj.supabase.co` | URL del proyecto |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | la anon / publishable | Cliente y Realtime. Es pública |
-| `SUPABASE_SERVICE_ROLE_KEY` | la service role | Escrituras del servidor. Nunca al navegador |
-| `APP_URL` | `https://caele-gamma.vercel.app` | Origen público, sin diagonal final. Si se omite, se usa `VERCEL_PROJECT_PRODUCTION_URL` |
-| `PEY_MODE` | `mock` | `mock` no llama a api.pey.mx y muestra **Simular pago CoDi**. `live` cobra de verdad |
-| `PEY_API_KEY` | solo si `live` | `Authorization: Bearer` contra pey |
-| `PEY_WEBHOOK_SECRET` | el `whsec_…` | Firma Standard Webhooks. También firma la simulación |
-| `DEMO_CHARGE_CENTS` | `1` | Centavos que viajan a pey. Vacía cobra la deuda real |
-| `AI_GATEWAY_API_KEY` | opcional | Lee la foto del ticket |
-| `AI_GATEWAY_MODEL` | `anthropic/claude-sonnet-5.5` | Id `proveedor/modelo` del gateway |
-| `SESSION_SECRET` | no hace falta en live | Solo firma la cookie cuando `DATA_MODE=mock` |
+## Seguridad
 
-Quita de Vercel `WHATSAPP_MODE`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `META_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_GRAPH_VERSION` y `BOT_WHATSAPP`. Ya no se leen.
-
-En pey, el webhook de la API key apunta a `{APP_URL}/api/pey`.
-
-## Despliegue en Vercel
-
-El repo es `breakaway-ai/Caele`. Vercel despliega desde `main` en [caele-gamma.vercel.app](https://caele-gamma.vercel.app). Aplica `0003` antes de usar esa URL con el código nuevo, y corre el seed si quieres las tres cuentas de demo.
-
-## Qué falta para cobrar de verdad
-
-1. `0003` aplicada, `DATA_MODE=supabase`, y *Confirm email* desactivado (o el callback `/auth/callback` en las Redirect URLs).
-2. API key de pey con cuenta CoDi, `PEY_MODE=live`, secreto del webhook y la URL pública. Quitar `DEMO_CHARGE_CENTS` cuando ya no sea demo.
-3. Cada quien registra su CLABE y espera a que Banxico la pase a `ACTIVE` (hasta 5 días hábiles).
-4. `AI_GATEWAY_API_KEY` si quieren que la foto del ticket llene el formulario.
-
-El material para el jurado está en `docs/entrega/`.
+- El webhook de pey se verifica por firma antes de procesarse. Se atiende una vez por `webhook-id`.
+- Un pago solo se marca saldado si el aviso corresponde a un cobro propio y el monto coincide con lo enviado a pey.
+- Las escrituras pasan por el servidor. El navegador no puede marcar un pago ni cambiar la CLABE de otra persona.
+- Ningún secreto vive en el repositorio ni en variables `NEXT_PUBLIC_`, salvo la URL y la llave anónima de Supabase.
 
 ## Ilustraciones
 
-Los emojis 3D (bolsa de dinero, moneda, ticket, taco, apretón de manos, confeti y teléfono) son [Fluent Emoji 3D](https://github.com/microsoft/fluentui-emoji) de Microsoft, licencia MIT. Los archivos optimizados en WebP viven en `public/emoji/`, junto con el texto de la licencia. Copyright (c) Microsoft Corporation.
+Los emojis 3D (bolsa de dinero, moneda, ticket, taco, apretón de manos, confeti, teléfono, casa y avión) son [Fluent Emoji 3D](https://github.com/microsoft/fluentui-emoji) de Microsoft, licencia MIT. Los archivos en WebP viven en `public/emoji/`, junto con el texto de la licencia. Copyright (c) Microsoft Corporation.
