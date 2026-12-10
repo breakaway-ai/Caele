@@ -4,11 +4,13 @@ out
 dist
 .DS_Store
 *.log
-.env
-.env.local
-.env.*.local
+*.pem
+.env*
+!.env.example
 .data
 next-env.d.ts
 .vercel
 coverage
 tsconfig.tsbuildinfo
+npm-debug.log*
+.pnpm-debug.log*
