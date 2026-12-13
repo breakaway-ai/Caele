@@ -103,7 +103,6 @@ export async function startCodi(profile: Profile, input: SettleInput) {
   const phone = debtorProfile?.phone10 ?? debtor.phone10;
   const now = new Date();
   const chargeCents = chargeAmountCents(input.amountCents);
-  const demo = demoChargeCents() !== null;
   const payment: Payment = {
     id: crypto.randomUUID(),
     groupId: input.groupId,
@@ -130,7 +129,7 @@ export async function startCodi(profile: Profile, input: SettleInput) {
   };
   await db().insertPayment(payment);
 
-  const concept = buildConcept(group?.name ?? creditor.displayName, demo);
+  const concept = buildConcept(group?.name ?? creditor.displayName);
   const metadata = { paymentId: payment.id };
   const charge = {
     amountCents: chargeCents,

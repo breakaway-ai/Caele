@@ -26,15 +26,21 @@ export default function DashboardPage() {
 async function DashboardData() {
   const profile = await requireProfile();
   const home = await homeFor(profile);
-  const demoAccount = peyMode() === "live" && profile.peyBankAccountId?.startsWith("mock_");
-  const needsClabe = demoAccount || profile.codiStatus !== "active" || !profile.peyBankAccountId;
+  const mock = peyMode() === "mock";
+  const staleClabe = !mock && profile.peyBankAccountId?.startsWith("mock_");
+  const validating = Boolean(profile.peyBankAccountId) && !staleClabe && profile.codiStatus !== "active" && profile.codiStatus !== "none" && profile.codiStatus !== "error";
+  const needsClabe = staleClabe || profile.codiStatus !== "active" || !profile.peyBankAccountId;
   return (
     <>
       {needsClabe ? (
         <Link href="/app/cuenta" className="rounded-2xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">
-          {demoAccount
-            ? "Tu CLABE es de la demo. Regístrala otra vez para cobrar de verdad. Banxico puede tardar hasta 5 días hábiles."
-            : "Registra tu CLABE para que te puedan pagar con CoDi. En la demo queda lista al momento. En un cobro real, Banxico puede tardar hasta 5 días hábiles."}
+          {staleClabe
+            ? "Vuelve a registrar tu CLABE para recibir en tu banco."
+            : validating
+              ? "Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Mientras tanto, tus cobros llegan a la cuenta de respaldo de Cáele."
+              : mock
+                ? "Registra tu CLABE para que te puedan pagar con CoDi. En la demo queda lista al momento."
+                : "Registra tu CLABE para que te puedan pagar con CoDi. Banxico puede tardar hasta 5 días hábiles."}
         </Link>
       ) : null}
       <div className="grid grid-cols-2 gap-3">

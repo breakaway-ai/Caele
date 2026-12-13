@@ -89,7 +89,7 @@ export default function HomePage() {
               <span className="mt-1 block text-esmeralda">Cobra la tuya.</span>
             </h1>
             <p className="mt-5 max-w-md text-lg text-tinta/75 dark:text-papel/75">
-              Cáele parte la cena, la renta o el viaje y cobra con CoDi. Si la CLABE ya está activa, entra a quien cobra. Mientras Banxico la activa, entra a la cuenta de Cáele.
+              Cáele parte la cena, la renta o el viaje y cobra con CoDi. Sin comisiones y sin una wallet de por medio.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button className="h-12 px-5 text-base" render={<Link href="/registro" />}>
@@ -149,7 +149,7 @@ export default function HomePage() {
             <article className="relative overflow-hidden rounded-[2rem] bg-esmeralda p-7 text-crema">
               <h3 className="max-w-sm text-2xl font-semibold tracking-tight">CoDi. Cero comisión. Sin wallet.</h3>
               <p className="mt-2 max-w-sm text-crema/85">
-                El cobro sale de la app del banco. Si la CLABE ya está activa, entra a quien cobra. Mientras Banxico la activa, entra a la cuenta de Cáele.
+                El cobro sale de la app del banco. Cero comisión y sin una wallet de por medio.
               </p>
             </article>
           </div>
@@ -186,7 +186,7 @@ export default function HomePage() {
         <section className="rise-in px-4 pb-16 sm:px-6 sm:pb-24">
           <div className="mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-esmeralda px-6 py-14 text-crema sm:px-12 sm:py-20">
             <h2 className="max-w-3xl text-5xl font-semibold tracking-[-0.04em] text-balance sm:text-7xl">La próxima cuenta, cáele.</h2>
-            <p className="mt-4 max-w-xl text-lg text-crema/85">Crea el grupo, invita con un enlace y salden cuando quieran. En la demo, el cobro de prueba es de un centavo.</p>
+            <p className="mt-4 max-w-xl text-lg text-crema/85">Crea el grupo, invita con un enlace y salden cuando quieran. Durante el Hackatón México 2026, cada cobro CoDi es de $0.01.</p>
             <Button className="mt-8 h-12 bg-mango-paint px-5 text-base text-tinta hover:bg-mango-paint/90" render={<Link href="/registro" />}>
               Crear cuenta <ArrowRight />
             </Button>

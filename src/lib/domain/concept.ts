@@ -1,14 +1,14 @@
 const MAX_CONCEPT = 40;
 
 /** Concept shown in the payer's bank app. ASCII only, at most 40 characters. pey rejects the rest. */
-export function buildConcept(label: string, demo: boolean): string {
+export function buildConcept(label: string): string {
   const name = label
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .replace(/[^A-Za-z0-9 ]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  const text = `${demo ? "DEMO " : ""}Caele ${name}`.trim();
+  const text = `Caele ${name}`.trim();
   return text.slice(0, MAX_CONCEPT).trim() || "Caele";
 }
 

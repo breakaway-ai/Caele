@@ -9,8 +9,8 @@ import { AccountForm, LogoutButton, RefreshClabe } from "./forms";
 
 const statusCopy: Record<string, { label: string; detail: string }> = {
   none: { label: "Sin registrar", detail: "Registra tu CLABE para poder recibir un cobro CoDi." },
-  pending: { label: "Activándose", detail: "Banxico puede tardar hasta 5 días hábiles. Mientras tanto, los cobros entran a la cuenta de Cáele." },
-  processing: { label: "Activándose", detail: "Tu banco ya la recibió. Banxico puede tardar hasta 5 días hábiles. Mientras tanto, los cobros entran a la cuenta de Cáele." },
+  pending: { label: "En validación", detail: "Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Mientras tanto, tus cobros llegan a la cuenta de respaldo de Cáele." },
+  processing: { label: "En validación", detail: "Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Mientras tanto, tus cobros llegan a la cuenta de respaldo de Cáele." },
   active: { label: "Activa", detail: "Los cobros CoDi entran a esta cuenta." },
   error: { label: "Error", detail: "Revisa el dato con tu banco y vuelve a registrarla." },
 };
@@ -33,9 +33,18 @@ async function AccountBody({ searchParams }: { searchParams: Promise<{ ok?: stri
   const profile = await refreshClabeOnView(await requireProfile());
   const query = await searchParams;
   const mock = peyMode() === "mock";
-  const demoAccount = !mock && profile.peyBankAccountId?.startsWith("mock_");
-  const status = demoAccount
-    ? { label: "De la demo", detail: "Esta CLABE se registró en la demo. Vuelve a capturarla para cobrar de verdad. Banxico puede tardar hasta 5 días hábiles." }
+  const mockId = profile.peyBankAccountId?.startsWith("mock_") ?? false;
+  const staleClabe = !mock && mockId;
+  const clabeState: "active" | "validating" | "simulated" | "none" =
+    profile.codiStatus === "active" && profile.peyBankAccountId && !mockId
+      ? "active"
+      : mock && profile.codiStatus === "active"
+        ? "simulated"
+        : profile.peyBankAccountId && !mockId && profile.codiStatus !== "none" && profile.codiStatus !== "error"
+          ? "validating"
+          : "none";
+  const status = staleClabe
+    ? { label: "Por registrar", detail: "Vuelve a registrar tu CLABE para recibir en tu banco." }
     : mock && profile.codiStatus === "active"
       ? { label: "Simulada", detail: "En la demo la CLABE queda lista al momento. En un cobro real, Banxico puede tardar hasta 5 días hábiles." }
       : (statusCopy[profile.codiStatus] ?? statusCopy.none);
@@ -72,6 +81,7 @@ async function AccountBody({ searchParams }: { searchParams: Promise<{ ok?: stri
           phone={profile.phone10 ? formatPhone(profile.phone10) : ""}
           holder={profile.accountHolderName ?? profile.displayName}
           clabeLast4={profile.clabeLast4}
+          clabeState={clabeState}
         />
       </div>
     </>
