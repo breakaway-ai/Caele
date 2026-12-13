@@ -1,5 +1,5 @@
 import { AuthForm } from "@/components/auth-form";
-import { Wordmark } from "@/components/brand-mark";
+import { AuthShell } from "@/components/auth-shell";
 import { Emoji3D } from "@/components/emoji-3d";
 import { demoLoginAction } from "@/server/actions";
 import { Button } from "@/components/ui/button";
@@ -12,24 +12,25 @@ export default async function EntrarPage({
 }) {
   const query = await searchParams;
   return (
-    <main id="contenido" className="mesh page-enter mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-12">
-      <Wordmark className="mb-8" />
-      <div className="mb-4 flex items-end gap-2" aria-hidden>
-        <Emoji3D name="phone" size={88} priority />
-        <Emoji3D name="coin" size={60} delay="0.45s" className="mb-1" priority />
+    <AuthShell>
+      <div className="mb-6 flex items-end gap-1 md:hidden" aria-hidden>
+        <Emoji3D name="phone" size={72} priority />
+        <Emoji3D name="coin" size={48} delay="0.45s" className="mb-1" priority />
       </div>
-      <h1 className="display text-4xl">Entra</h1>
-      <p className="mt-2 mb-6 text-muted-foreground">Con el correo y la contraseña de tu cuenta.</p>
+      <h1 className="display text-5xl sm:text-6xl">Entra</h1>
+      <p className="mt-3 mb-8 text-muted-foreground">Con el correo y la contraseña de tu cuenta.</p>
       {query.error ? (
         <p className="mb-4 rounded-xl bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive" role="alert">
           {query.error}
         </p>
       ) : null}
       <AuthForm mode="login" invite={query.invite} next={query.next} />
-      <details className="mt-8 rounded-2xl border bg-card p-4">
+      <details className="mt-8 rounded-3xl border bg-card p-4 sm:p-5">
         <summary className="cursor-pointer text-sm font-medium">Cuentas de prueba para explorar</summary>
-        <p className="mt-2 mb-3 text-sm text-muted-foreground">Contraseña {DEMO_PASSWORD}.</p>
-        <div className="flex flex-col gap-2">
+        <p className="mt-3 mb-3 text-sm text-muted-foreground">
+          Contraseña <span className="font-medium text-foreground">{DEMO_PASSWORD}</span>.
+        </p>
+        <div className="grid gap-2">
           {DEMO_USERS.map((user) => (
             <form key={user.id} action={demoLoginAction}>
               <input type="hidden" name="email" value={user.email} />
@@ -42,6 +43,6 @@ export default async function EntrarPage({
           ))}
         </div>
       </details>
-    </main>
+    </AuthShell>
   );
 }
