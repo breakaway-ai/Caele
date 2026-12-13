@@ -17,6 +17,10 @@ export function SettleForm({
   youPay,
   youReceive,
   note,
+  demo = false,
+  demoCents = null,
+  noPhone = false,
+  platformFallback = false,
 }: {
   groupId: string;
   debtorId: string;
@@ -27,6 +31,10 @@ export function SettleForm({
   youPay: boolean;
   youReceive: boolean;
   note: string;
+  demo?: boolean;
+  demoCents?: number | null;
+  noPhone?: boolean;
+  platformFallback?: boolean;
 }) {
   const [state, action] = useActionState(settleAction, { error: "" });
   const [amount, setAmount] = useState(pesos);
@@ -52,6 +60,21 @@ export function SettleForm({
       {state.error ? (
         <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
           {state.error}
+        </p>
+      ) : null}
+      {demo ? (
+        <p className="rounded-2xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">
+          Modo demo: {demoCents ? `el banco vería ${formatMXN(demoCents)}. ` : ""}No se mueve dinero de ningún banco. El saldo del grupo sí se actualiza.
+        </p>
+      ) : null}
+      {platformFallback ? (
+        <p className="rounded-2xl border bg-card px-4 py-3 text-sm" role="status">
+          La CLABE de quien cobra sigue activándose con Banxico, hasta 5 días hábiles. Por ahora el cobro entra a la cuenta de Cáele, no a su banco.
+        </p>
+      ) : null}
+      {noPhone ? (
+        <p className="rounded-2xl border bg-card px-4 py-3 text-sm" role="status">
+          Sin celular de 10 dígitos no sale la notificación a la app del banco. El QR sí sirve.
         </p>
       ) : null}
       <div className="flex flex-col gap-2">

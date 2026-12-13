@@ -4,6 +4,7 @@ import { requireProfile } from "@/lib/auth/current";
 import { debtSentence, paidLine, paymentLine } from "@/lib/domain/balance";
 import { categoryLabel } from "@/lib/domain/categories";
 import { formatDay } from "@/lib/domain/time";
+import { firstName } from "@/components/expense-form-model";
 import { formatMXN } from "@/lib/domain/money";
 import { AppError } from "@/lib/service/common";
 import { groupDetail } from "@/lib/service/home";
@@ -99,7 +100,7 @@ export default async function GroupPage({
           <ul className="flex flex-wrap gap-2">
             {people.map((person) => (
               <li key={person.id} className="rounded-full border bg-card px-3 py-1.5 text-sm">
-                {person.displayName}
+                {person.id === me.id ? "tú" : firstName(person.displayName)}
                 {!person.profileId ? <span className="text-muted-foreground"> · sin cuenta</span> : null}
               </li>
             ))}

@@ -6,7 +6,7 @@
 
 **Cuentas claras, amistades largas.**
 
-Cáele parte la cuenta del viaje, la renta o la cena y la cobra con CoDi. Alguien apunta lo que pagó, el grupo ve quién le debe a quién, y quien debe paga desde la app de su banco. El dinero entra a la CLABE de quien lo recibe. Cáele no lo retiene.
+Cáele parte la cuenta del viaje, la renta o la cena y la cobra con CoDi. Alguien apunta lo que pagó, el grupo ve quién le debe a quién, y quien debe paga desde la app de su banco. Si la CLABE de quien cobra ya está activa, el dinero entra a su banco. Mientras Banxico la activa, el cobro entra a la cuenta CoDi de Cáele.
 
 Hecho para el Hackatón México 2026.
 
@@ -71,7 +71,7 @@ El dinero se maneja en centavos. La lectura del ticket, si hay llave, usa el AI 
 | `src/lib/ai` | Lectura de la foto del ticket. |
 | `src/app/api/pey` | Webhook de pey. |
 | `src/app/api/recibos` | La foto del ticket. |
-| `src/app/api/dev/pey/confirm` | Simula el webhook. Solo existe con `PEY_MODE=mock`. |
+| `src/app/api/dev/pey/confirm` | Simula el webhook. Solo con `PEY_MODE=mock` y el header `x-pey-mock-secret`. |
 | `supabase/migrations` | Esquema de Postgres. El navegador no escribe: las políticas dejan leer al miembro del grupo. |
 
 <p align="center">
@@ -93,12 +93,22 @@ Requiere Node.js 22 o superior. Con los valores de `.env.example` no hace falta 
 
 ## Configuración
 
-1. **Local.** `DATA_MODE=mock` y `PEY_MODE=mock`. El botón **Simular pago CoDi** firma el mismo webhook que producción.
+1. **Local.** `DATA_MODE=mock` y `PEY_MODE=mock`. El botón **Simular pago CoDi** firma el mismo webhook que producción. `POST /api/dev/pey/confirm` además pide el header `x-pey-mock-secret` con el valor de `PEY_MOCK_SECRET`. En `PEY_MODE=live` esa ruta responde 404.
 2. **Supabase.** Aplica, en orden, `supabase/migrations/0001_init.sql`, `0003_web_split.sql`, `0004_receipt_items.sql`, `0005_receipt_extras.sql` y `0006_read_indexes.sql`. `0003` rearma grupos y gastos: no la vuelvas a correr cuando ya haya datos de verdad. En Authentication desactiva *Confirm email*, o deja `{APP_URL}/auth/callback` en las Redirect URLs. `node scripts/seed-supabase.mjs` crea las cuentas de la demo.
 3. **Variables.** Las de `.env.example`. `DEMO_CHARGE_CENTS=1` hace que el cobro a pey sea de un centavo y el grupo siga viendo el monto real. En Vercel, si `APP_URL` queda en localhost, el deploy usa `https://$VERCEL_PROJECT_PRODUCTION_URL`.
 4. **pey.** El webhook de la API key apunta a `https://TU_DOMINIO/api/pey` para `codi.pn.payment_received`, `codi.qr.payment_received` y `bank.account.updated`. El secreto va en `PEY_WEBHOOK_SECRET`.
 
-Cada cobro lleva el `bankAccountId` de quien recibe. Si esa CLABE no está `ACTIVE`, el cobro no sale: Cáele no usa la cuenta de la plataforma como alcancía. Banxico puede tardar hasta 5 días hábiles. En mock, registrar la CLABE la deja activa al momento. Un cobro dura 360 segundos, lo más corto que pey acepta.
+### Cobro en vivo, con un centavo
+
+Para el hackatón: `PEY_MODE=live`, `PEY_API_KEY` de la cuenta pey que ya tiene CLABE activa, y `DEMO_CHARGE_CENTS=1`. Cada cobro es de un centavo. `PEY_WEBHOOK_SECRET` es opcional: si no está, `/api/pey` ignora el aviso y no falla. El estado se consulta con `GET /transaction/{id}` y `GET /transaction/codi/qr/{id}` hasta que el cobro se paga o vence.
+
+Sigue siendo una CLABE por persona cuando ya está activa: ese cobro manda `bankAccountId`. Si no hay CLABE activa (no está registrada, el id empieza con `mock_`, o Banxico todavía no la activa), el cobro sale **sin** `bankAccountId` y entra a la cuenta CoDi de la API key. En el pago, `bank_account_id` vacío significa ese destino. No hace falta otra columna.
+
+1. Quien quiera recibir en su banco registra la CLABE en **Tu cuenta**. Eso llama a `POST /bank-account`. La pantalla dice que se está activando, hasta 5 días hábiles. Al abrir **Tu cuenta** se consulta `GET /bank-account/{id}`.
+2. Hasta que pase a `ACTIVE`, los cobros de esa persona entran a la cuenta de Cáele. La app lo dice antes de cobrar y en el comprobante.
+3. Quita `DEMO_CHARGE_CENTS` solo cuando ya no quieras cobrar un centavo.
+
+Un cobro dura 360 segundos, lo más corto que pey acepta.
 
 ## Seguridad
 

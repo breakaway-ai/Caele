@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Cáele",
     short_name: "Cáele",
-    description: "Parte la cuenta con tus amigos y salda con CoDi, directo a tu banco.",
+    description: "Parte la cuenta con tus amigos y salda con CoDi.",
     start_url: "/",
     display: "standalone",
     background_color: "#fbfaf4",

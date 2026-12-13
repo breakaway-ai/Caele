@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/current";
 import { debtSentence, settledSentence } from "@/lib/domain/balance";
 import { formatMXN } from "@/lib/domain/money";
-import { debtInContext } from "@/lib/service/payments";
+import { chargeableBankAccountId, debtInContext } from "@/lib/service/payments";
+import { demoChargeCents, peyMode } from "@/lib/env";
 import { loadPerson } from "@/lib/service/people";
 import { db } from "@/lib/service/common";
 import { Button } from "@/components/ui/button";
@@ -20,9 +21,12 @@ export default async function SaldarPage({
   const me = await loadPerson(profile);
   const groupId = query.group || null;
   if (groupId && !(await db().memberInGroup(groupId, me.id))) notFound();
-  const [debtor, creditor] = await Promise.all([db().person(query.from), db().person(query.to)]);
+  const [debtor, creditor, owed] = await Promise.all([
+    db().person(query.from),
+    db().person(query.to),
+    debtInContext(groupId, query.from, query.to),
+  ]);
   if (!debtor || !creditor) notFound();
-  const owed = await debtInContext(groupId, debtor.id, creditor.id);
   if (owed <= 0) {
     return (
       <div className="flex flex-col gap-3">
@@ -39,6 +43,10 @@ export default async function SaldarPage({
   const back = groupId ? `/app/g/${groupId}` : `/app/amigos/${me.id === debtor.id ? creditor.id : debtor.id}`;
   const youPay = me.id === debtor.id;
   const youReceive = me.id === creditor.id;
+  const creditorProfile = creditor.profileId ? await db().profile(creditor.profileId) : null;
+  const ownClabe = Boolean(
+    creditorProfile?.codiStatus === "active" && chargeableBankAccountId(creditorProfile.peyBankAccountId),
+  );
   const pesos = (owed / 100).toFixed(2);
   return (
     <div className="flex flex-col gap-5">
@@ -73,7 +81,11 @@ export default async function SaldarPage({
         hint={`Puedes pagar solo una parte. El máximo es ${formatMXN(owed)}.`}
         youPay={youPay}
         youReceive={youReceive}
-        note={`CoDi manda una notificación a la app de banco de ${debtor.displayName} y muestra un QR. El dinero entra a la CLABE de ${creditor.displayName}, no a Cáele.${creditor.profileId ? "" : " Quien recibe todavía no tiene cuenta, así que el cobro CoDi espera a que registre su CLABE."}`}
+        demo={peyMode() === "mock" || demoChargeCents() !== null}
+        demoCents={demoChargeCents()}
+        noPhone={!debtor.phone10}
+        platformFallback={!ownClabe}
+        note={`CoDi manda una notificación a la app de banco de ${debtor.displayName.split(" ")[0]} y muestra un QR. El dinero entra a la CLABE de ${creditor.displayName.split(" ")[0]}, no a Cáele.${creditor.profileId ? "" : " Quien recibe todavía no tiene cuenta, así que el cobro espera a que registre su CLABE."}`}
       />
     </div>
   );

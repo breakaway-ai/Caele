@@ -164,6 +164,25 @@ export async function getTransaction(id: string): Promise<PeyTransaction> {
   };
 }
 
+/** A CoDi QR is not a transaction. Its payments live at GET /transaction/codi/qr/{id}. */
+export async function getQrTransactions(qrId: string): Promise<PeyTransaction[]> {
+  if (peyMode() === "mock") return [];
+  const res = await request<{
+    items?: {
+      id: string;
+      status: "PENDING" | "PAID";
+      amount: number;
+      metadata?: { trackingKey?: string };
+    }[];
+  }>("GET", `/transaction/codi/qr/${encodeURIComponent(qrId)}`);
+  return (res.items ?? []).map((item) => ({
+    id: item.id,
+    status: item.status,
+    amountCents: pesosToCents(item.amount),
+    trackingKey: item.metadata?.trackingKey ?? null,
+  }));
+}
+
 export type RegisteredAccount = {
   id: string;
   codiStatus: "PENDING" | "PROCESSING" | "ACTIVE" | "ERROR";

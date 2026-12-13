@@ -7,6 +7,7 @@ import { BalanceFigure, Money } from "@/components/money";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { formatWhen } from "@/lib/domain/time";
+import { peyMode } from "@/lib/env";
 
 export default function DashboardPage() {
   return (
@@ -25,8 +26,17 @@ export default function DashboardPage() {
 async function DashboardData() {
   const profile = await requireProfile();
   const home = await homeFor(profile);
+  const demoAccount = peyMode() === "live" && profile.peyBankAccountId?.startsWith("mock_");
+  const needsClabe = demoAccount || profile.codiStatus !== "active" || !profile.peyBankAccountId;
   return (
     <>
+      {needsClabe ? (
+        <Link href="/app/cuenta" className="rounded-2xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">
+          {demoAccount
+            ? "Tu CLABE es de la demo. Regístrala otra vez para cobrar de verdad. Banxico puede tardar hasta 5 días hábiles."
+            : "Registra tu CLABE para que te puedan pagar con CoDi. En la demo queda lista al momento. En un cobro real, Banxico puede tardar hasta 5 días hábiles."}
+        </Link>
+      ) : null}
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl border bg-card p-4">
           <BalanceFigure cents={home.owedToYou} label="Te deben" />
@@ -122,7 +132,9 @@ export function ActivityList({ items }: { items: { id: string; summary: string; 
   }
   return (
     <ul className="flex flex-col gap-2">
-      {items.map((item) => (
+      {items
+        .filter((item, index) => index === 0 || item.summary !== items[index - 1]?.summary)
+        .map((item) => (
         <li key={item.id} className="rounded-2xl border bg-card px-4 py-3">
           <p className="text-sm">{item.summary}</p>
           <p className="text-xs text-muted-foreground">

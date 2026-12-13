@@ -1,8 +1,8 @@
-import { chargeAmountCents, demoChargeCents, peyMode, requirePeyWebhookSecret } from "@/lib/env";
+import { chargeAmountCents, demoChargeCents, peyMode, peyWebhookSecret, requirePeyWebhookSecret } from "@/lib/env";
 import type { Payment, Person, Profile } from "@/lib/data/types";
 import { buildConcept, buildNumRef } from "@/lib/domain/concept";
 import { formatMXN } from "@/lib/domain/money";
-import { CHARGE_TTL_SECONDS, createPush, createQr, getTransaction, PeyError } from "@/lib/pey/client";
+import { CHARGE_TTL_SECONDS, createPush, createQr, getQrTransactions, getTransaction, PeyError } from "@/lib/pey/client";
 import { decodeQrPng, renderCodiQr } from "@/lib/pey/qr-image";
 import { signedPaymentRequest } from "@/lib/pey/sign";
 import { handlePeyEvent, verifyPeyWebhook, type PeyEvent, type WebhookCharge, type WebhookRepo } from "@/lib/pey/webhook";
@@ -11,6 +11,13 @@ import { edgeAmount, ledger } from "./ledger";
 import { loadPerson } from "./people";
 
 const LOOKUP_GRACE_MS = 60 * 60 * 1000;
+
+/** A bank id minted in mock mode is not a pey account. Live charges must not use it. */
+export function chargeableBankAccountId(id: string | null | undefined): string | null {
+  if (!id) return null;
+  if (peyMode() === "live" && id.startsWith("mock_")) return null;
+  return id;
+}
 
 export async function debtInContext(groupId: string | null, fromId: string, toId: string) {
   const { plan } = await loadLedger(groupId, [fromId, toId]);
@@ -80,7 +87,7 @@ async function assertParties(profile: Profile, input: SettleInput) {
 }
 
 export async function startCodi(profile: Profile, input: SettleInput) {
-  const me = await assertParties(profile, input);
+  await assertParties(profile, input);
   const [creditor, debtor] = await Promise.all([mustPerson(input.creditorPersonId), mustPerson(input.debtorPersonId)]);
   const [creditorProfile, debtorProfile, group, open] = await Promise.all([
     creditor.profileId ? db().profile(creditor.profileId) : Promise.resolve(null),
@@ -88,11 +95,9 @@ export async function startCodi(profile: Profile, input: SettleInput) {
     input.groupId ? db().group(input.groupId) : Promise.resolve(null),
     findOpen(input),
   ]);
-  if (!creditorProfile || creditorProfile.codiStatus !== "active" || !creditorProfile.peyBankAccountId) {
-    throw new AppError(
-      `${creditor.displayName} todavía no tiene una CLABE activa. Cáele no retiene el dinero: el cobro entra directo a su banco, y Banxico puede tardar hasta 5 días hábiles en activar una CLABE nueva.`,
-    );
-  }
+  const ownClabe = chargeableBankAccountId(
+    creditorProfile?.codiStatus === "active" ? creditorProfile.peyBankAccountId : null,
+  );
   if (open) return open.id;
 
   const phone = debtorProfile?.phone10 ?? debtor.phone10;
@@ -116,7 +121,7 @@ export async function startCodi(profile: Profile, input: SettleInput) {
     qrImage: null,
     qrString: null,
     numRef: buildNumRef(),
-    bankAccountId: creditorProfile.peyBankAccountId,
+    bankAccountId: ownClabe,
     expiresAt: null,
     paidAt: null,
     trackingKey: null,
@@ -132,7 +137,7 @@ export async function startCodi(profile: Profile, input: SettleInput) {
     concept,
     numRef: payment.numRef,
     metadata,
-    bankAccountId: creditorProfile.peyBankAccountId ?? undefined,
+    ...(ownClabe ? { bankAccountId: ownClabe } : {}),
   };
 
   try {
@@ -161,16 +166,6 @@ export async function startCodi(profile: Profile, input: SettleInput) {
     payment.status = "sent";
     payment.expiresAt = new Date(now.getTime() + CHARGE_TTL_SECONDS * 1000).toISOString();
     await db().updatePayment(payment);
-    const verb = input.intent === "pay" ? "va a pagar" : "cobró";
-    await db().insertActivity({
-      id: crypto.randomUUID(),
-      groupId: input.groupId,
-      actorPersonId: me.id,
-      kind: "codi",
-      summary: `${me.displayName} ${verb} ${formatMXN(input.amountCents)} con CoDi`,
-      visiblePersonIds: [debtor.id, creditor.id],
-      createdAt: new Date().toISOString(),
-    });
     return payment.id;
   } catch (error) {
     payment.status = "failed";
@@ -294,18 +289,33 @@ async function assertCanSee(profile: Profile, payment: Payment) {
   throw new AppError("No puedes ver este pago.");
 }
 
+async function lookupPaid(payment: Payment): Promise<{ transactionId?: string; amountCents?: number; trackingKey?: string } | null> {
+  if (payment.peyTransactionId && !payment.peyTransactionId.startsWith("mock_")) {
+    const tx = await getTransaction(payment.peyTransactionId);
+    if (tx.status === "PAID") {
+      return { transactionId: tx.id, amountCents: tx.amountCents, trackingKey: tx.trackingKey ?? undefined };
+    }
+  }
+  if (payment.peyQrId && !payment.peyQrId.startsWith("mock_")) {
+    const paid = (await getQrTransactions(payment.peyQrId)).find((item) => item.status === "PAID");
+    if (paid) return { transactionId: paid.id, amountCents: paid.amountCents, trackingKey: paid.trackingKey ?? undefined };
+  }
+  return null;
+}
+
+/** Asks pey about every open CoDi charge. Push and QR are both checked. */
+export async function reconcileSent(payments: Payment[]): Promise<Payment[]> {
+  return Promise.all(payments.map((payment) => reconcile(payment).catch(() => payment)));
+}
+
 async function reconcile(payment: Payment): Promise<Payment> {
   if (payment.method !== "codi" || payment.status !== "sent") return payment;
   const expired = payment.expiresAt !== null && new Date(payment.expiresAt).getTime() <= Date.now();
-  if (payment.peyTransactionId && peyMode() === "live") {
+  if (peyMode() === "live") {
     try {
-      const tx = await getTransaction(payment.peyTransactionId);
-      if (tx.status === "PAID") {
-        await markPaid(payment.id, {
-          transactionId: tx.id,
-          amountCents: tx.amountCents,
-          trackingKey: tx.trackingKey ?? undefined,
-        });
+      const paid = await lookupPaid(payment);
+      if (paid) {
+        await markPaid(payment.id, paid);
         return (await db().payment(payment.id)) ?? payment;
       }
       if (!expired) return payment;
@@ -385,9 +395,11 @@ function asCharge(payment: Payment): WebhookCharge {
 }
 
 export async function applyWebhook(raw: string, headers: Headers): Promise<{ status: number; body: { result?: string; error?: string } }> {
+  const secret = peyWebhookSecret();
+  if (!secret) return { status: 200, body: { result: "ignored" } };
   let event: PeyEvent;
   try {
-    event = verifyPeyWebhook(raw, headers);
+    event = verifyPeyWebhook(raw, headers, secret);
   } catch {
     return { status: 401, body: { error: "invalid signature" } };
   }
@@ -404,6 +416,17 @@ export async function applyWebhook(raw: string, headers: Headers): Promise<{ sta
     console.error(`[pey] error al procesar el aviso ${event.webhookId}`, error);
     return { status: 500, body: { error: "processing failed" } };
   }
+}
+
+export async function simulatePaymentFor(profile: Profile, paymentId: string) {
+  if (peyMode() !== "mock") throw new AppError("La simulación solo existe cuando PEY_MODE=mock.");
+  const payment = await db().payment(paymentId);
+  if (!payment || payment.method !== "codi") throw new AppError("No hay un cobro CoDi.");
+  const me = await loadPerson(profile);
+  if (me.id !== payment.debtorPersonId && me.id !== payment.creditorPersonId) {
+    throw new AppError("Solo quien paga o quien cobra puede simular este pago.");
+  }
+  await simulatePayment(paymentId);
 }
 
 export async function simulatePayment(paymentId: string) {

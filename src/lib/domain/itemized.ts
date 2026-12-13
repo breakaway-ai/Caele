@@ -237,15 +237,15 @@ export function ticketBanner(input: {
   computedCents: number;
   scannedCents: number | null;
   negative: boolean;
-}): { tone: "ok" | "bad"; text: string } {
+}): { tone: "ok" | "info" | "bad"; text: string } {
   if (input.negative) return { tone: "bad", text: "El reparto deja a alguien en negativo." };
   if (input.unassignedCents > 0) return { tone: "bad", text: `Faltan ${formatMXN(input.unassignedCents)} por asignar.` };
   if (input.scannedCents !== null && input.scannedCents !== input.computedCents) {
     const gap = input.scannedCents - input.computedCents;
     const verb = gap > 0 ? "está corta" : "se pasa";
     return {
-      tone: "bad",
-      text: `El ticket dice ${formatMXN(input.scannedCents)}. Esta cuenta ${verb} por ${formatMXN(Math.abs(gap))}.`,
+      tone: "info",
+      text: `El ticket dice ${formatMXN(input.scannedCents)}. Esta cuenta ${verb} por ${formatMXN(Math.abs(gap))}. Revisa la propina o el IVA.`,
     };
   }
   if (input.computedCents > 0 && input.scannedCents !== null) return { tone: "ok", text: "Coincide con el total." };
