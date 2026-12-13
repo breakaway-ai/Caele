@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/current";
 import { debtSentence, settledSentence } from "@/lib/domain/balance";
 import { formatMXN } from "@/lib/domain/money";
-import { debtInContext } from "@/lib/service/payments";
+import { chargeableBankAccountId, debtInContext } from "@/lib/service/payments";
 import { demoChargeCents, peyMode } from "@/lib/env";
 import { loadPerson } from "@/lib/service/people";
 import { db } from "@/lib/service/common";
@@ -43,6 +43,10 @@ export default async function SaldarPage({
   const back = groupId ? `/app/g/${groupId}` : `/app/amigos/${me.id === debtor.id ? creditor.id : debtor.id}`;
   const youPay = me.id === debtor.id;
   const youReceive = me.id === creditor.id;
+  const creditorProfile = creditor.profileId ? await db().profile(creditor.profileId) : null;
+  const ownClabe = Boolean(
+    creditorProfile?.codiStatus === "active" && chargeableBankAccountId(creditorProfile.peyBankAccountId),
+  );
   const pesos = (owed / 100).toFixed(2);
   return (
     <div className="flex flex-col gap-5">
@@ -80,6 +84,7 @@ export default async function SaldarPage({
         demo={peyMode() === "mock" || demoChargeCents() !== null}
         demoCents={demoChargeCents()}
         noPhone={!debtor.phone10}
+        platformFallback={!ownClabe}
         note={`CoDi manda una notificación a la app de banco de ${debtor.displayName.split(" ")[0]} y muestra un QR. El dinero entra a la CLABE de ${creditor.displayName.split(" ")[0]}, no a Cáele.${creditor.profileId ? "" : " Quien recibe todavía no tiene cuenta, así que el cobro espera a que registre su CLABE."}`}
       />
     </div>

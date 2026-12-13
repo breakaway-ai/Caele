@@ -194,7 +194,7 @@ function DoneScene() {
         <Check className="size-8" strokeWidth={2.75} />
       </span>
       <p className="mt-4 text-3xl font-semibold tracking-tight">¡Saldado!</p>
-      <p className="mt-2 max-w-[14rem] text-sm text-tinta/70">Sofi ya recibió su parte, directo a su banco y sin comisión.</p>
+      <p className="mt-2 max-w-[14rem] text-sm text-tinta/70">Sofi ya quedó saldada. Si su CLABE sigue en Banxico, el centavo entra a la cuenta de Cáele.</p>
     </div>
   );
 }

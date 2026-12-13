@@ -6,7 +6,7 @@
 
 **Cuentas claras, amistades largas.**
 
-Cáele parte la cuenta del viaje, la renta o la cena y la cobra con CoDi. Alguien apunta lo que pagó, el grupo ve quién le debe a quién, y quien debe paga desde la app de su banco. El dinero entra a la CLABE de quien lo recibe. Cáele no lo retiene.
+Cáele parte la cuenta del viaje, la renta o la cena y la cobra con CoDi. Alguien apunta lo que pagó, el grupo ve quién le debe a quién, y quien debe paga desde la app de su banco. Si la CLABE de quien cobra ya está activa, el dinero entra a su banco. Mientras Banxico la activa, el cobro entra a la cuenta CoDi de Cáele.
 
 Hecho para el Hackatón México 2026.
 
@@ -98,15 +98,17 @@ Requiere Node.js 22 o superior. Con los valores de `.env.example` no hace falta 
 3. **Variables.** Las de `.env.example`. `DEMO_CHARGE_CENTS=1` hace que el cobro a pey sea de un centavo y el grupo siga viendo el monto real. En Vercel, si `APP_URL` queda en localhost, el deploy usa `https://$VERCEL_PROJECT_PRODUCTION_URL`.
 4. **pey.** El webhook de la API key apunta a `https://TU_DOMINIO/api/pey` para `codi.pn.payment_received`, `codi.qr.payment_received` y `bank.account.updated`. El secreto va en `PEY_WEBHOOK_SECRET`.
 
-### Pasar de la demo a un cobro real
+### Cobro en vivo, con un centavo
 
-Sigue siendo una CLABE por persona: cada cobro manda el `bankAccountId` de quien recibe.
+Para el hackatón: `PEY_MODE=live`, `PEY_API_KEY` de la cuenta pey que ya tiene CLABE activa, y `DEMO_CHARGE_CENTS=1`. Cada cobro es de un centavo. `PEY_WEBHOOK_SECRET` es opcional: si no está, `/api/pey` ignora el aviso y no falla. El estado se consulta con `GET /transaction/{id}` y `GET /transaction/codi/qr/{id}` hasta que el cobro se paga o vence.
 
-1. En el entorno: `PEY_MODE=live` y `PEY_API_KEY` con la llave de pey. Quita `DEMO_CHARGE_CENTS` cuando ya no quieras cobrar un centavo.
-2. Quien tenga una CLABE de la demo (el id empieza con `mock_`) tiene que registrarla otra vez en **Tu cuenta**. Ese id no se manda a pey.
-3. Banxico puede tardar hasta 5 días hábiles en pasar la CLABE a `ACTIVE`. Hasta entonces el cobro no sale. En la demo, registrarla la deja lista al momento y la pantalla lo dice.
+Sigue siendo una CLABE por persona cuando ya está activa: ese cobro manda `bankAccountId`. Si no hay CLABE activa (no está registrada, el id empieza con `mock_`, o Banxico todavía no la activa), el cobro sale **sin** `bankAccountId` y entra a la cuenta CoDi de la API key. En el pago, `bank_account_id` vacío significa ese destino. No hace falta otra columna.
 
-Cada cobro lleva el `bankAccountId` de quien recibe. Si esa CLABE no está `ACTIVE`, el cobro no sale: Cáele no usa la cuenta de la plataforma como alcancía. Un cobro dura 360 segundos, lo más corto que pey acepta.
+1. Quien quiera recibir en su banco registra la CLABE en **Tu cuenta**. Eso llama a `POST /bank-account`. La pantalla dice que se está activando, hasta 5 días hábiles. Al abrir **Tu cuenta** se consulta `GET /bank-account/{id}`.
+2. Hasta que pase a `ACTIVE`, los cobros de esa persona entran a la cuenta de Cáele. La app lo dice antes de cobrar y en el comprobante.
+3. Quita `DEMO_CHARGE_CENTS` solo cuando ya no quieras cobrar un centavo.
+
+Un cobro dura 360 segundos, lo más corto que pey acepta.
 
 ## Seguridad
 

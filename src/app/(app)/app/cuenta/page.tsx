@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { requireProfile } from "@/lib/auth/current";
 import { peyMode } from "@/lib/env";
+import { refreshClabeOnView } from "@/lib/service/account";
 import { formatPhone } from "@/lib/domain/phone";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -8,8 +9,8 @@ import { AccountForm, LogoutButton, RefreshClabe } from "./forms";
 
 const statusCopy: Record<string, { label: string; detail: string }> = {
   none: { label: "Sin registrar", detail: "Registra tu CLABE para poder recibir un cobro CoDi." },
-  pending: { label: "Pendiente", detail: "Banxico todavía no la activa. Puede tardar hasta 5 días hábiles." },
-  processing: { label: "En proceso", detail: "Tu banco ya la recibió. Banxico puede tardar hasta 5 días hábiles." },
+  pending: { label: "Activándose", detail: "Banxico puede tardar hasta 5 días hábiles. Mientras tanto, los cobros entran a la cuenta de Cáele." },
+  processing: { label: "Activándose", detail: "Tu banco ya la recibió. Banxico puede tardar hasta 5 días hábiles. Mientras tanto, los cobros entran a la cuenta de Cáele." },
   active: { label: "Activa", detail: "Los cobros CoDi entran a esta cuenta." },
   error: { label: "Error", detail: "Revisa el dato con tu banco y vuelve a registrarla." },
 };
@@ -29,7 +30,7 @@ export default function CuentaPage({ searchParams }: { searchParams: Promise<{ o
 }
 
 async function AccountBody({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
-  const profile = await requireProfile();
+  const profile = await refreshClabeOnView(await requireProfile());
   const query = await searchParams;
   const mock = peyMode() === "mock";
   const demoAccount = !mock && profile.peyBankAccountId?.startsWith("mock_");

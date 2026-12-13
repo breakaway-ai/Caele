@@ -50,14 +50,14 @@ En **Cuenta** se ve el estado de la CLABE: pendiente, activa o error. En mock, r
 ## Qué revisar del uso de CoDi
 
 - El cobro se genera con `POST /codi/pn` al celular de quien debe, y con `POST /codi/qr` como respaldo.
-- El destino es `bankAccountId`, la CLABE de quien recibe. No es la cuenta de la plataforma.
+- Si quien cobra ya tiene CLABE activa, el destino es su `bankAccountId`. Si no, el cobro sale sin `bankAccountId` y entra a la cuenta CoDi de la API key. La pantalla lo dice.
 - El saldo solo se mueve cuando llega el webhook firmado de pey y el monto coincide con lo enviado.
 - Un webhook repetido no vuelve a descontar.
 - Si el webhook no llega, el sistema consulta `GET /transaction/{id}` antes de vencer el cobro.
 
-## Cobro real
+## Cobro en vivo
 
-Para salir de la demo: `PEY_MODE=live`, `PEY_API_KEY` y el webhook en `PEY_WEBHOOK_SECRET`. Cada quien vuelve a registrar su CLABE en **Tu cuenta** (la de la demo no sirve). Banxico puede tardar hasta 5 días hábiles en activarla. Mientras tanto el cobro no sale, y Cáele no cobra a su propia cuenta.
+`PEY_MODE=live`, `PEY_API_KEY` y `DEMO_CHARGE_CENTS=1`. `PEY_WEBHOOK_SECRET` puede ir vacío: el cobro se confirma consultando a pey, no esperando el webhook. Registrar la CLABE llama a `POST /bank-account` y queda en activación hasta 5 días hábiles. Mientras tanto el cobro entra a la cuenta de Cáele.
 
 ## Correr el código (opcional)
 

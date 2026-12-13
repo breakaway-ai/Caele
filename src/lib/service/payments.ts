@@ -1,4 +1,4 @@
-import { chargeAmountCents, demoChargeCents, peyMode, requirePeyWebhookSecret } from "@/lib/env";
+import { chargeAmountCents, demoChargeCents, peyMode, peyWebhookSecret, requirePeyWebhookSecret } from "@/lib/env";
 import type { Payment, Person, Profile } from "@/lib/data/types";
 import { buildConcept, buildNumRef } from "@/lib/domain/concept";
 import { formatMXN } from "@/lib/domain/money";
@@ -95,15 +95,9 @@ export async function startCodi(profile: Profile, input: SettleInput) {
     input.groupId ? db().group(input.groupId) : Promise.resolve(null),
     findOpen(input),
   ]);
-  const bankAccountId = chargeableBankAccountId(creditorProfile?.peyBankAccountId);
-  const demoAccount = peyMode() === "live" && creditorProfile?.peyBankAccountId?.startsWith("mock_");
-  if (!creditorProfile || creditorProfile.codiStatus !== "active" || !bankAccountId) {
-    throw new AppError(
-      demoAccount
-        ? `${creditor.displayName} registró su CLABE en la demo. Pídele que la vuelva a registrar para cobrar de verdad. Banxico puede tardar hasta 5 días hábiles en activarla.`
-        : `${creditor.displayName} todavía no tiene una CLABE activa. Cáele no retiene el dinero: el cobro entra directo a su banco, y Banxico puede tardar hasta 5 días hábiles en activar una CLABE nueva.`,
-    );
-  }
+  const ownClabe = chargeableBankAccountId(
+    creditorProfile?.codiStatus === "active" ? creditorProfile.peyBankAccountId : null,
+  );
   if (open) return open.id;
 
   const phone = debtorProfile?.phone10 ?? debtor.phone10;
@@ -127,7 +121,7 @@ export async function startCodi(profile: Profile, input: SettleInput) {
     qrImage: null,
     qrString: null,
     numRef: buildNumRef(),
-    bankAccountId,
+    bankAccountId: ownClabe,
     expiresAt: null,
     paidAt: null,
     trackingKey: null,
@@ -143,7 +137,7 @@ export async function startCodi(profile: Profile, input: SettleInput) {
     concept,
     numRef: payment.numRef,
     metadata,
-    bankAccountId,
+    ...(ownClabe ? { bankAccountId: ownClabe } : {}),
   };
 
   try {
@@ -309,6 +303,11 @@ async function lookupPaid(payment: Payment): Promise<{ transactionId?: string; a
   return null;
 }
 
+/** Asks pey about every open CoDi charge. Push and QR are both checked. */
+export async function reconcileSent(payments: Payment[]): Promise<Payment[]> {
+  return Promise.all(payments.map((payment) => reconcile(payment).catch(() => payment)));
+}
+
 async function reconcile(payment: Payment): Promise<Payment> {
   if (payment.method !== "codi" || payment.status !== "sent") return payment;
   const expired = payment.expiresAt !== null && new Date(payment.expiresAt).getTime() <= Date.now();
@@ -396,9 +395,11 @@ function asCharge(payment: Payment): WebhookCharge {
 }
 
 export async function applyWebhook(raw: string, headers: Headers): Promise<{ status: number; body: { result?: string; error?: string } }> {
+  const secret = peyWebhookSecret();
+  if (!secret) return { status: 200, body: { result: "ignored" } };
   let event: PeyEvent;
   try {
-    event = verifyPeyWebhook(raw, headers);
+    event = verifyPeyWebhook(raw, headers, secret);
   } catch {
     return { status: 401, body: { error: "invalid signature" } };
   }

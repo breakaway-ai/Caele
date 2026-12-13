@@ -54,10 +54,17 @@ export function requirePeyApiKey(): string {
 
 const MOCK_WEBHOOK_SECRET = "whsec_dGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtMDAwMQ==";
 
-export function requirePeyWebhookSecret(): string {
+/** Null in live mode when the webhook is not configured. Mock keeps a local test secret. */
+export function peyWebhookSecret(): string | null {
   const secret = present("PEY_WEBHOOK_SECRET");
   if (secret) return secret;
   if (peyMode() === "mock") return MOCK_WEBHOOK_SECRET;
+  return null;
+}
+
+export function requirePeyWebhookSecret(): string {
+  const secret = peyWebhookSecret();
+  if (secret) return secret;
   throw new Error("Falta PEY_WEBHOOK_SECRET.");
 }
 

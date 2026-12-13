@@ -32,7 +32,7 @@ El saldo baja. «Si ya se pagaron en efectivo, también se puede registrar.»
 
 «Alguien puede estar en el grupo sin cuenta. Cuando se registra con su correo, reclama su lugar. El enlace del grupo hace lo mismo.»
 
-«Una sola llave de pey. Cada cobro lleva la cuenta de quien recibe. Si no está activa, no cobramos a la plataforma.»
+«Una sola llave de pey. Si la CLABE ya está activa, el cobro entra a ese banco. Si Banxico todavía la activa, entra por ahora a la cuenta de Cáele y la pantalla lo dice.»
 
 ## 2:45 — Cierre (15 s)
 

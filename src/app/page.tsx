@@ -24,7 +24,7 @@ const steps: { n: string; title: string; body: string; emoji: EmojiName; classNa
   },
   {
     n: "03",
-    title: "Salda con CoDi directo a tu banco",
+    title: "Salda con CoDi",
     body: "Un toque y el cobro llega a la app del banco. El dinero cae en la CLABE de tu amigo.",
     emoji: "phone",
     className: "bg-coral text-crema",
@@ -89,7 +89,7 @@ export default function HomePage() {
               <span className="mt-1 block text-esmeralda">Cobra la tuya.</span>
             </h1>
             <p className="mt-5 max-w-md text-lg text-tinta/75 dark:text-papel/75">
-              Cáele parte la cena, la renta o el viaje y manda el cobro directo a tu banco. Sin comisiones y sin una wallet de por medio.
+              Cáele parte la cena, la renta o el viaje y cobra con CoDi. Si la CLABE ya está activa, entra a quien cobra. Mientras Banxico la activa, entra a la cuenta de Cáele.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button className="h-12 px-5 text-base" render={<Link href="/registro" />}>
@@ -149,7 +149,7 @@ export default function HomePage() {
             <article className="relative overflow-hidden rounded-[2rem] bg-esmeralda p-7 text-crema">
               <h3 className="max-w-sm text-2xl font-semibold tracking-tight">CoDi. Cero comisión. Sin wallet.</h3>
               <p className="mt-2 max-w-sm text-crema/85">
-                El cobro sale de la app del banco y entra a la CLABE de quien debe recibirlo. Cáele no retiene el dinero.
+                El cobro sale de la app del banco. Si la CLABE ya está activa, entra a quien cobra. Mientras Banxico la activa, entra a la cuenta de Cáele.
               </p>
             </article>
           </div>

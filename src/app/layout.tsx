@@ -19,11 +19,11 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl()),
   title: "Cáele — Pon tu parte, cobra la tuya",
-  description: "Parte la cuenta con tus amigos y cobra con CoDi, directo a tu banco. Sin comisiones y sin una wallet.",
+  description: "Parte la cuenta con tus amigos y cobra con CoDi. Sin comisiones y sin una wallet.",
   applicationName: "Cáele",
   openGraph: {
     title: "Cáele — Pon tu parte, cobra la tuya",
-    description: "Parte la cuenta con tus amigos y cobra con CoDi, directo a tu banco.",
+    description: "Parte la cuenta con tus amigos y cobra con CoDi.",
     locale: "es_MX",
     type: "website",
     images: [
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Cáele — Pon tu parte, cobra la tuya",
-    description: "Parte la cuenta con tus amigos y cobra con CoDi, directo a tu banco.",
+    description: "Parte la cuenta con tus amigos y cobra con CoDi.",
     images: ["/og.png"],
   },
 };

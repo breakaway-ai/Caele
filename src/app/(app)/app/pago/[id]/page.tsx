@@ -88,9 +88,11 @@ export default async function PagoPage({
             {partial
               ? `Abonaste ${formatMXN(payment.amountCents)}, quedan ${formatMXN(leftCents ?? 0)}.`
               : payment.method === "codi"
-                ? demoCents || mockPey
-                  ? "Modo demo: no se movió dinero. El saldo del grupo sí quedó actualizado."
-                  : "El dinero fue a la cuenta de quien lo recibe."
+                ? payment.bankAccountId
+                  ? demoCents || mockPey
+                    ? "Modo demo: el centavo no es un depósito real. Cuando la CLABE ya está activa, el dinero entra al banco de quien cobra."
+                    : `El dinero fue a la cuenta de ${creditor.displayName.split(" ")[0]}.`
+                  : `La CLABE de ${creditor.displayName.split(" ")[0]} sigue activándose con Banxico. Por ahora el cobro entra a la cuenta de Cáele, no a su banco.`
                 : "Quedó apuntado como pago en efectivo."}
           </p>
         </div>
@@ -128,7 +130,10 @@ export default async function PagoPage({
       ) : null}
       {payment.status === "paid" ? null : (
         <p className="text-xs text-muted-foreground">
-          El cobro vence a los 6 minutos. Cáele no retiene el dinero: entra a la cuenta de {creditor.displayName.split(" ")[0]}. Banxico puede tardar hasta 5 días hábiles en activar una cuenta nueva.
+          El cobro vence a los 6 minutos.{" "}
+          {payment.bankAccountId
+            ? `Entra a la cuenta de ${creditor.displayName.split(" ")[0]}.`
+            : `La CLABE de ${creditor.displayName.split(" ")[0]} sigue activándose con Banxico (hasta 5 días hábiles). Por ahora el cobro entra a la cuenta de Cáele.`}
         </p>
       )}
     </div>

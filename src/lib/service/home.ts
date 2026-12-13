@@ -2,6 +2,7 @@ import type { Group, Person, Profile } from "@/lib/data/types";
 import type { SimplifiedTransfer } from "@/lib/domain/debts";
 import { db, requireGroupAccess } from "./common";
 import { ledger } from "./ledger";
+import { reconcileSent } from "./payments";
 import { loadPerson } from "./people";
 
 export type FriendLine = {
@@ -26,12 +27,13 @@ export async function homeFor(profile: Profile) {
     db().paymentsLooseFor(me.id),
   ]);
   const groupIds = groups.map((group) => group.id);
-  const [memberships, expenses, groupPayments, activity] = await Promise.all([
+  const [memberships, expenses, rawPayments, activity] = await Promise.all([
     db().membersInGroups(groupIds),
     db().expensesInGroups(groupIds),
     db().paymentsForGroups(groupIds),
     db().activityFor(me.id, 30, groupIds),
   ]);
+  const groupPayments = await reconcileSent(rawPayments);
   const expenseIds = [...expenses, ...loose].map((expense) => expense.id);
   const knownIds = [...new Set([me.id, ...memberships.map((member) => member.personId), ...friendRows.map((row) => row.personId)])];
   const [payers, shares, knownPeople] = await Promise.all([
@@ -140,11 +142,12 @@ export async function activityFeed(profile: Profile) {
 
 export async function groupDetail(profile: Profile, groupId: string) {
   const { person, group } = await requireGroupAccess(profile, groupId);
-  const [members, expenses, payments] = await Promise.all([
+  const [members, expenses, rawPayments] = await Promise.all([
     db().members(group.id),
     db().expensesInGroups([group.id]),
     db().paymentsForGroups([group.id]),
   ]);
+  const payments = await reconcileSent(rawPayments);
   const personIds = [...new Set(members.map((member) => member.personId))];
   const expenseIds = expenses.map((expense) => expense.id);
   const [people, payers, shares] = await Promise.all([

@@ -161,6 +161,18 @@ export async function saveClabe(profile: Profile, holder: string, clabe: string)
   });
 }
 
+/** Asks pey for the current CLABE status. Safe to call on every visit to Cuenta. */
+export async function refreshClabeOnView(profile: Profile): Promise<Profile> {
+  if (peyMode() !== "live" || !profile.peyBankAccountId) return profile;
+  try {
+    await refreshClabe(profile);
+  } catch (error) {
+    console.error("[pey] no se pudo consultar la CLABE", error);
+    return profile;
+  }
+  return (await db().profile(profile.id)) ?? profile;
+}
+
 export async function refreshClabe(profile: Profile) {
   if (!profile.peyBankAccountId) return;
   if (peyMode() === "live" && profile.peyBankAccountId.startsWith("mock_")) {
