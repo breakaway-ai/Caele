@@ -50,9 +50,10 @@ export default async function EditarGastoPage({
       <Link href={`/app/g/${id}`} className="text-sm text-muted-foreground">
         ← Volver al grupo
       </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">{receipt ? expense.description : "Editar gasto"}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{expense.description}</h1>
       {receipt ? (
         <ReceiptBreakdown
+          showHeading={Boolean(receipt.header.merchant && receipt.header.merchant !== expense.description)}
           receipt={receipt}
           imageHref={expense.receiptPath ? `/api/recibos/${expense.id}` : null}
           people={people.map((person) => ({ id: person.id, name: person.displayName }))}

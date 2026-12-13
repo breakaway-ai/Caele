@@ -9,11 +9,11 @@ import type { SplitMode, SplitPart } from "@/lib/domain/split";
 import { supabaseServer } from "@/lib/auth/current";
 import { currentProfile, requireProfile } from "@/lib/auth/current";
 import { createSupabaseProfile, refreshClabe, registerAccount, saveAccount, saveClabe, signInMock, updateName, updatePhone } from "@/lib/service/account";
-import { isNextRedirect, messageOf } from "@/lib/service/common";
+import { db, isNextRedirect, messageOf } from "@/lib/service/common";
 import { removeExpense, saveExpense, type ExpenseInput } from "@/lib/service/expenses";
 import { addMember, createGroup, joinByInvite, setSimplify } from "@/lib/service/groups";
 import { addFriend, normalizeEmail, readContact } from "@/lib/service/people";
-import { debtInContext, recordCash, simulatePayment, startCodi } from "@/lib/service/payments";
+import { debtInContext, recordCash, simulatePaymentFor, startCodi } from "@/lib/service/payments";
 import { refreshApp } from "@/lib/service/refresh";
 import { toPhone10 } from "@/lib/domain/phone";
 
@@ -138,7 +138,7 @@ export async function createGroupAction(_prev: FormState, formData: FormData): P
   const profile = await requireProfile();
   try {
     const group = await createGroup(profile, String(formData.get("name") ?? ""));
-    refreshApp(group.id);
+    refreshApp(group.id, "people");
     redirect(`/app/g/${group.id}`);
   } catch (error) {
     if (isNextRedirect(error)) throw error;
@@ -159,7 +159,7 @@ export async function addMemberAction(groupId: string, _prev: FormState, formDat
     if (isNextRedirect(error)) throw error;
     return { error: messageOf(error) };
   }
-  refreshApp(groupId);
+  refreshApp(groupId, "people");
   redirect(`/app/g/${groupId}`);
 }
 
@@ -172,7 +172,7 @@ export async function addFriendAction(_prev: FormState, formData: FormData): Pro
       phone: String(formData.get("phone") ?? ""),
     });
     const person = await addFriend(profile, contact);
-    refreshApp(null);
+    refreshApp(null, "people");
     redirect(`/app/amigos/${person.id}`);
   } catch (error) {
     if (isNextRedirect(error)) throw error;
@@ -244,11 +244,13 @@ export async function simulateAction(paymentId: string) {
   const profile = await currentProfile();
   if (!profile) redirect("/entrar");
   try {
-    await simulatePayment(paymentId);
+    await simulatePaymentFor(profile, paymentId);
   } catch (error) {
     if (isNextRedirect(error)) throw error;
     redirect(`/app/pago/${paymentId}?error=${encodeURIComponent(messageOf(error))}`);
   }
+  const payment = await db().payment(paymentId);
+  refreshApp(payment?.groupId);
   redirect(`/app/pago/${paymentId}`);
 }
 
@@ -272,7 +274,7 @@ export async function profileAction(_prev: FormState, formData: FormData): Promi
     if (isNextRedirect(error)) throw error;
     return { error: messageOf(error) };
   }
-  refreshApp(null);
+  refreshApp(null, "account");
   redirect("/app/cuenta?ok=1");
 }
 

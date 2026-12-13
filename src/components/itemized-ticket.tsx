@@ -19,6 +19,7 @@ import { formatMXN, parsePesos } from "@/lib/domain/money";
 import type { SplitMode } from "@/lib/domain/split";
 import { CATEGORIES } from "@/lib/domain/categories";
 import { todayMX } from "@/lib/domain/time";
+import { firstName } from "@/components/expense-form-model";
 import { PendingButton } from "@/components/pending-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -428,7 +429,7 @@ export function ItemizedTicket({
                       onClick={() => togglePerson(item, person.id)}
                       className={cn("rounded-full border px-3 py-2 text-sm font-medium", on ? "border-primary bg-primary text-primary-foreground" : "bg-background")}
                     >
-                      {person.name.split(" ")[0]}
+                      {person.id === meId ? "tú" : firstName(person.name)}
                     </button>
                   );
                 })}
@@ -521,7 +522,15 @@ export function ItemizedTicket({
         <p className="text-sm" role="status">
           {reconciliation(model.itemSumCents, model.taxCents, model.tipCents, model.extraCents, model.discountCents, model.computed)}
         </p>
-        <p className={cn("text-sm", banner.tone === "ok" ? "text-primary" : "text-destructive")} role="status">
+        <p
+          className={cn(
+            "text-sm",
+            banner.tone === "ok" && "text-primary",
+            banner.tone === "info" && "text-muted-foreground",
+            banner.tone === "bad" && "font-medium text-destructive",
+          )}
+          role="status"
+        >
           {banner.text}
         </p>
       </section>

@@ -67,12 +67,17 @@ export default async function PagoPage({
         </p>
       ) : null}
       <p className="text-4xl font-semibold tabular-nums">{formatMXN(payment.amountCents)}</p>
-      {demoCents && payment.method === "codi" && payment.status !== "paid" ? (
+      {(demoCents || mockPey) && payment.method === "codi" ? (
         <p className="rounded-2xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">
-          Modo demo: se cobra {formatMXN(demoCents)}. El grupo sigue viendo {formatMXN(payment.amountCents)}.
+          Modo demo: {demoCents ? `el banco vería ${formatMXN(demoCents)} y el grupo sigue viendo ${formatMXN(payment.amountCents)}. ` : ""}
+          No se mueve dinero de ningún banco.
         </p>
       ) : null}
-      {payment.failure && payment.status !== "paid" ? <p className="text-sm text-muted-foreground">{payment.failure}</p> : null}
+      {payment.failure && payment.status !== "paid" ? (
+        <p className="rounded-2xl border bg-card px-4 py-3 text-sm" role="status">
+          {payment.failure}
+        </p>
+      ) : null}
       {payment.status === "paid" ? (
         <div className="flex flex-col items-center gap-2 rounded-3xl border bg-card px-6 py-8 text-center">
           <span className="grid size-14 place-items-center rounded-full bg-primary text-primary-foreground">
@@ -83,7 +88,9 @@ export default async function PagoPage({
             {partial
               ? `Abonaste ${formatMXN(payment.amountCents)}, quedan ${formatMXN(leftCents ?? 0)}.`
               : payment.method === "codi"
-                ? "El dinero fue a la cuenta de quien lo recibe."
+                ? demoCents || mockPey
+                  ? "Modo demo: no se movió dinero. El saldo del grupo sí quedó actualizado."
+                  : "El dinero fue a la cuenta de quien lo recibe."
                 : "Quedó apuntado como pago en efectivo."}
           </p>
         </div>

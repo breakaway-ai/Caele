@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { requireProfile } from "@/lib/auth/current";
+import { peyMode } from "@/lib/env";
 import { formatPhone } from "@/lib/domain/phone";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +31,13 @@ export default function CuentaPage({ searchParams }: { searchParams: Promise<{ o
 async function AccountBody({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const profile = await requireProfile();
   const query = await searchParams;
-  const status = statusCopy[profile.codiStatus] ?? statusCopy.none;
+  const mock = peyMode() === "mock";
+  const demoAccount = !mock && profile.peyBankAccountId?.startsWith("mock_");
+  const status = demoAccount
+    ? { label: "De la demo", detail: "Esta CLABE se registró en la demo. Vuelve a capturarla para cobrar de verdad. Banxico puede tardar hasta 5 días hábiles." }
+    : mock && profile.codiStatus === "active"
+      ? { label: "Simulada", detail: "En la demo la CLABE queda lista al momento. En un cobro real, Banxico puede tardar hasta 5 días hábiles." }
+      : (statusCopy[profile.codiStatus] ?? statusCopy.none);
   return (
     <>
       <p className="text-sm text-muted-foreground">{profile.email}</p>

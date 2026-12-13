@@ -55,6 +55,10 @@ En **Cuenta** se ve el estado de la CLABE: pendiente, activa o error. En mock, r
 - Un webhook repetido no vuelve a descontar.
 - Si el webhook no llega, el sistema consulta `GET /transaction/{id}` antes de vencer el cobro.
 
+## Cobro real
+
+Para salir de la demo: `PEY_MODE=live`, `PEY_API_KEY` y el webhook en `PEY_WEBHOOK_SECRET`. Cada quien vuelve a registrar su CLABE en **Tu cuenta** (la de la demo no sirve). Banxico puede tardar hasta 5 días hábiles en activarla. Mientras tanto el cobro no sale, y Cáele no cobra a su propia cuenta.
+
 ## Correr el código (opcional)
 
 ```bash

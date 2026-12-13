@@ -5,16 +5,18 @@ export function ReceiptBreakdown({
   receipt,
   people,
   imageHref,
+  showHeading = true,
 }: {
   receipt: StoredReceipt;
   people: { id: string; name: string }[];
   imageHref: string | null;
+  showHeading?: boolean;
 }) {
   const nameOf = (id: string) => people.find((person) => person.id === id)?.name ?? "Alguien";
   return (
     <section className="flex flex-col gap-3 rounded-3xl border bg-card p-4">
       <div>
-        <h2 className="font-semibold">{receipt.header.merchant ?? "Ticket"}</h2>
+        {showHeading ? <h2 className="font-semibold">{receipt.header.merchant ?? "Ticket"}</h2> : null}
         <p className="text-sm text-muted-foreground">
           {receipt.header.taxCents > 0 ? `IVA desglosado: se suma ${formatMXN(receipt.header.taxCents)}` : "IVA incluido en los precios"}
           {" · "}

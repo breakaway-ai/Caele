@@ -4,6 +4,7 @@ import { requireProfile } from "@/lib/auth/current";
 import { debtSentence, settledSentence } from "@/lib/domain/balance";
 import { formatMXN } from "@/lib/domain/money";
 import { debtInContext } from "@/lib/service/payments";
+import { demoChargeCents, peyMode } from "@/lib/env";
 import { loadPerson } from "@/lib/service/people";
 import { db } from "@/lib/service/common";
 import { Button } from "@/components/ui/button";
@@ -20,9 +21,12 @@ export default async function SaldarPage({
   const me = await loadPerson(profile);
   const groupId = query.group || null;
   if (groupId && !(await db().memberInGroup(groupId, me.id))) notFound();
-  const [debtor, creditor] = await Promise.all([db().person(query.from), db().person(query.to)]);
+  const [debtor, creditor, owed] = await Promise.all([
+    db().person(query.from),
+    db().person(query.to),
+    debtInContext(groupId, query.from, query.to),
+  ]);
   if (!debtor || !creditor) notFound();
-  const owed = await debtInContext(groupId, debtor.id, creditor.id);
   if (owed <= 0) {
     return (
       <div className="flex flex-col gap-3">
@@ -73,7 +77,10 @@ export default async function SaldarPage({
         hint={`Puedes pagar solo una parte. El máximo es ${formatMXN(owed)}.`}
         youPay={youPay}
         youReceive={youReceive}
-        note={`CoDi manda una notificación a la app de banco de ${debtor.displayName} y muestra un QR. El dinero entra a la CLABE de ${creditor.displayName}, no a Cáele.${creditor.profileId ? "" : " Quien recibe todavía no tiene cuenta, así que el cobro CoDi espera a que registre su CLABE."}`}
+        demo={peyMode() === "mock" || demoChargeCents() !== null}
+        demoCents={demoChargeCents()}
+        noPhone={!debtor.phone10}
+        note={`CoDi manda una notificación a la app de banco de ${debtor.displayName.split(" ")[0]} y muestra un QR. El dinero entra a la CLABE de ${creditor.displayName.split(" ")[0]}, no a Cáele.${creditor.profileId ? "" : " Quien recibe todavía no tiene cuenta, así que el cobro espera a que registre su CLABE."}`}
       />
     </div>
   );

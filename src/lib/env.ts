@@ -61,6 +61,11 @@ export function requirePeyWebhookSecret(): string {
   throw new Error("Falta PEY_WEBHOOK_SECRET.");
 }
 
+/** Header secret for POST /api/dev/pey/confirm. Empty means the route stays closed. */
+export function peyMockSecret(): string | null {
+  return present("PEY_MOCK_SECRET") ?? null;
+}
+
 /** Public project URL and anon key. Enough to read the session. */
 export function requireSupabaseAuth() {
   const url = present("NEXT_PUBLIC_SUPABASE_URL");

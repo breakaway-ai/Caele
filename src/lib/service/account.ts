@@ -2,7 +2,7 @@ import { hashPassword } from "@/lib/auth/passwords";
 import type { CodiStatus, Profile, StoredProfile } from "@/lib/data/types";
 import { clabeLast4, normalizeClabe } from "@/lib/domain/clabe";
 import { toPhone10 } from "@/lib/domain/phone";
-import { dataMode } from "@/lib/env";
+import { dataMode, peyMode } from "@/lib/env";
 import { getBankAccount, registerBankAccount, type RegisteredAccount } from "@/lib/pey/client";
 import { AppError, db } from "./common";
 import { ensurePerson, normalizeEmail } from "./people";
@@ -163,6 +163,14 @@ export async function saveClabe(profile: Profile, holder: string, clabe: string)
 
 export async function refreshClabe(profile: Profile) {
   if (!profile.peyBankAccountId) return;
+  if (peyMode() === "live" && profile.peyBankAccountId.startsWith("mock_")) {
+    await db().updateProfile(profile.id, {
+      peyBankAccountId: null,
+      codiStatus: "none",
+      codiError: "Esta CLABE era de la demo. Regístrala otra vez para cobrar de verdad.",
+    });
+    return;
+  }
   const account = await getBankAccount(profile.peyBankAccountId);
   await db().updateProfile(profile.id, {
     codiStatus: mapStatus(account.codiStatus),

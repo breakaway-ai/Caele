@@ -7,7 +7,8 @@ import { MockRepo } from "@/lib/data/mock-repo";
 import { setRepo } from "@/lib/data";
 import { saveExpense } from "./expenses";
 import { setSimplify } from "./groups";
-import { debtInContext, recordCash, simulatePayment, startCodi } from "./payments";
+import { setPeyFetcher } from "@/lib/pey/client";
+import { debtInContext, paymentView, recordCash, simulatePayment, simulatePaymentFor, startCodi } from "./payments";
 
 const SECRET = "whsec_dGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtMDAwMQ==";
 
@@ -25,7 +26,10 @@ describe("saldar con CoDi", () => {
 
   afterEach(async () => {
     setRepo(null);
+    setPeyFetcher(null);
     delete process.env.DEMO_CHARGE_CENTS;
+    delete process.env.PEY_MODE;
+    delete process.env.PEY_API_KEY;
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -99,5 +103,72 @@ describe("saldar con CoDi", () => {
     });
     expect((await repo.payment(cash))?.status).toBe("paid");
     expect((await repo.payment(cash))?.method).toBe("cash");
+  });
+
+  it("no deja simular el pago a quien no es parte", async () => {
+    const repo = new MockRepo(path.join(dir, "caele.json"));
+    setRepo(repo);
+    const vale = await repo.profile(IDS.vale);
+    const luis = await repo.profile(IDS.luis);
+    if (!vale || !luis) throw new Error("falta la semilla");
+    const paymentId = await startCodi(vale, {
+      groupId: IDS.oaxaca,
+      debtorPersonId: IDS.valeP,
+      creditorPersonId: IDS.anaP,
+      amountCents: 100,
+      intent: "pay",
+    });
+    await expect(simulatePaymentFor(luis, paymentId)).rejects.toThrow(/simular/);
+  });
+
+  it("en live no cobra a una CLABE registrada en la demo", async () => {
+    const repo = new MockRepo(path.join(dir, "caele.json"));
+    setRepo(repo);
+    const vale = await repo.profile(IDS.vale);
+    if (!vale) throw new Error("falta la semilla");
+    process.env.PEY_MODE = "live";
+    process.env.PEY_API_KEY = "test-key";
+    await expect(
+      startCodi(vale, {
+        groupId: IDS.oaxaca,
+        debtorPersonId: IDS.valeP,
+        creditorPersonId: IDS.anaP,
+        amountCents: 100,
+        intent: "pay",
+      }),
+    ).rejects.toThrow(/demo/);
+  });
+
+  it("en live marca pagado un cobro que solo tiene QR", async () => {
+    const repo = new MockRepo(path.join(dir, "caele.json"));
+    setRepo(repo);
+    const vale = await repo.profile(IDS.vale);
+    if (!vale) throw new Error("falta la semilla");
+    const paymentId = await startCodi(vale, {
+      groupId: IDS.oaxaca,
+      debtorPersonId: IDS.valeP,
+      creditorPersonId: IDS.anaP,
+      amountCents: 100,
+      intent: "pay",
+    });
+    const sent = await repo.payment(paymentId);
+    if (!sent) throw new Error("falta el cobro");
+    sent.peyTransactionId = null;
+    sent.peyQrId = "qr_live_1";
+    await repo.updatePayment(sent);
+    process.env.PEY_MODE = "live";
+    process.env.PEY_API_KEY = "test-key";
+    setPeyFetcher(async (input) => {
+      const url = String(input);
+      if (url.includes("/transaction/codi/qr/")) {
+        return new Response(JSON.stringify({ items: [{ id: "tx_paid", status: "PAID", amount: 0.01, metadata: { trackingKey: "clave" } }] }), {
+          status: 200,
+        });
+      }
+      return new Response("{}", { status: 404 });
+    });
+    const view = await paymentView(vale, paymentId);
+    expect(view.payment.status).toBe("paid");
+    expect(view.payment.trackingKey).toBe("clave");
   });
 });
