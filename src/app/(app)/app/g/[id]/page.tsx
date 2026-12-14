@@ -4,18 +4,16 @@ import { requireProfile } from "@/lib/auth/current";
 import { debtSentence, paidLine, paymentLine } from "@/lib/domain/balance";
 import { categoryLabel } from "@/lib/domain/categories";
 import { formatDay } from "@/lib/domain/time";
-import { firstName } from "@/components/expense-form-model";
 import { formatMXN } from "@/lib/domain/money";
 import { AppError } from "@/lib/service/common";
 import { groupDetail } from "@/lib/service/home";
 import { appUrl } from "@/lib/env";
-import { CopyButton } from "@/components/copy-button";
 import { Money } from "@/components/money";
 import { SimplifySwitch } from "@/components/simplify-switch";
 import { Button } from "@/components/ui/button";
 import { addMemberAction } from "@/server/actions";
-import { MemberForm } from "./member-form";
 import { GroupExpenses, type ExpenseRowModel } from "./group-expenses";
+import { GroupPeople } from "./group-people";
 
 export default async function GroupPage({
   params,
@@ -88,58 +86,48 @@ export default async function GroupPage({
         </p>
       ) : null}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <section className="rounded-3xl border bg-card p-4">
-          <h2 className="font-semibold">Invitar al grupo</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Comparte el enlace para que entren.</p>
-          <div className="mt-3">
-            <CopyButton value={`${appUrl()}/unirse/${group.inviteToken}`} label="Copiar enlace" doneLabel="¡Enlace copiado!" />
-          </div>
-        </section>
-        <section className="flex flex-col gap-3">
-          <ul className="flex flex-wrap gap-2">
-            {people.map((person) => (
-              <li key={person.id} className="rounded-full border bg-card px-3 py-1.5 text-sm">
-                {person.id === me.id ? "tú" : firstName(person.displayName)}
-                {!person.profileId ? <span className="text-muted-foreground"> · sin cuenta</span> : null}
-              </li>
-            ))}
-          </ul>
-          <MemberForm action={addMemberAction.bind(null, group.id)} />
-        </section>
-      </div>
+      <GroupPeople
+        people={people.map((person) => ({ id: person.id, displayName: person.displayName, profileId: person.profileId }))}
+        meId={me.id}
+        inviteUrl={`${appUrl()}/unirse/${group.inviteToken}`}
+        action={addMemberAction.bind(null, group.id)}
+      />
 
-      <SimplifySwitch groupId={group.id} checked={group.simplifyDebts} />
-
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <section className="flex flex-col gap-2">
-          <h2 className="font-semibold">Quién le debe a quién</h2>
-          {card.plan.length === 0 ? (
-            <p className="rounded-2xl border border-dashed px-4 py-6 text-sm text-muted-foreground">Nadie le debe a nadie. Cuando haya un gasto, aparece aquí.</p>
-          ) : (
-            <>
-              <DebtList transfers={yours} meId={me.id} name={name} groupId={group.id} />
-              {others.length > 0 ? (
-                <div className="mt-2">
-                  <h3 className="text-sm text-muted-foreground">Entre otros</h3>
-                  <div className="mt-2 opacity-80">
-                    <DebtList transfers={others} meId={me.id} name={name} groupId={group.id} muted />
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(16rem,2fr)]">
+        <div className="flex min-w-0 flex-col gap-8">
+          <section className="flex flex-col gap-3">
+            <h2 className="text-base font-semibold tracking-tight">Quién le debe a quién</h2>
+            {card.plan.length === 0 ? (
+              <p className="rounded-2xl border border-dashed px-4 py-6 text-sm text-muted-foreground">Nadie le debe a nadie. Cuando haya un gasto, aparece aquí.</p>
+            ) : (
+              <>
+                <DebtList transfers={yours} meId={me.id} name={name} groupId={group.id} />
+                {others.length > 0 ? (
+                  <div className="mt-1">
+                    <h3 className="text-sm text-muted-foreground">Entre otros</h3>
+                    <div className="mt-2 opacity-80">
+                      <DebtList transfers={others} meId={me.id} name={name} groupId={group.id} muted />
+                    </div>
                   </div>
-                </div>
-              ) : null}
-            </>
-          )}
-        </section>
-
-        <div className="flex flex-col gap-6">
-          <section className="flex flex-col gap-2">
-            <h2 className="font-semibold">Gastos</h2>
+                ) : null}
+              </>
+            )}
+          </section>
+          <section className="flex flex-col gap-3">
+            <h2 className="text-base font-semibold tracking-tight">Gastos</h2>
             <GroupExpenses rows={rows} back={`/app/g/${group.id}`} />
           </section>
-          <section className="flex flex-col gap-2">
-            <h2 className="font-semibold">Pagos</h2>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-8">
+          <section className="flex flex-col gap-3">
+            <h2 className="text-base font-semibold tracking-tight">Simplificar deudas</h2>
+            <SimplifySwitch groupId={group.id} checked={group.simplifyDebts} showTitle={false} />
+          </section>
+          <section className="flex flex-col gap-3">
+            <h2 className="text-base font-semibold tracking-tight">Pagos</h2>
             {timeline.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Cuando alguien pague, aparece aquí.</p>
+              <p className="rounded-2xl border border-dashed px-4 py-6 text-sm text-muted-foreground">Cuando alguien pague, aparece aquí.</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {timeline.map((payment) => (

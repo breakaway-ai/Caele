@@ -25,8 +25,7 @@ export function MemberForm({ action }: { action: (state: FormState, formData: Fo
 
   const error = localError || state.error;
   return (
-    <form action={formAction} onSubmit={guard} className="grid gap-3 rounded-2xl border bg-card p-4">
-      <p className="text-sm font-medium">Agregar a alguien que aún no está</p>
+    <form action={formAction} onSubmit={guard} className="grid gap-3">
       {error ? (
         <p className="text-sm text-destructive" role="alert">
           {error}
@@ -34,19 +33,17 @@ export function MemberForm({ action }: { action: (state: FormState, formData: Fo
       ) : null}
       <div className="flex flex-col gap-2">
         <Label htmlFor="member-name">Nombre</Label>
-        <Input id="member-name" name="name" required value={name} onChange={(event) => setName(event.target.value)} />
+        <Input id="member-name" name="name" required autoFocus value={name} onChange={(event) => setName(event.target.value)} />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="member-email">Correo</Label>
-          <Input id="member-email" name="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="member-phone">Celular</Label>
-          <Input id="member-phone" name="phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-        </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="member-email">Correo</Label>
+        <Input id="member-email" name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
       </div>
-      <PendingButton variant="outline" className="h-11" idle="Agregar" busy="Agregando…" />
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="member-phone">Celular</Label>
+        <Input id="member-phone" name="phone" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+      </div>
+      <PendingButton className="h-11" idle="Agregar" busy="Agregando…" />
     </form>
   );
 }
