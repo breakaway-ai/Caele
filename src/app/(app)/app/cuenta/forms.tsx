@@ -21,11 +21,13 @@ export function AccountForm({
   phone,
   holder,
   clabeLast4,
+  clabeState = "none",
 }: {
   name: string;
   phone: string;
   holder: string;
   clabeLast4: string | null;
+  clabeState?: "active" | "validating" | "simulated" | "none";
 }) {
   const [state, action] = useActionState(profileAction, { error: "" });
   const [values, setValues] = useState({ name, phone, holder, clabe: "" });
@@ -62,8 +64,27 @@ export function AccountForm({
       </div>
       {registered && !changing ? (
         <div className="rounded-2xl bg-secondary px-3 py-3 text-sm text-secondary-foreground">
-          <p className="font-medium">CLABE registrada</p>
-          <p className="mt-1">Terminación {clabeLast4}. Los cobros entran a tu banco.</p>
+          {clabeState === "active" ? (
+            <>
+              <p className="font-medium">CLABE registrada</p>
+              <p className="mt-1">Terminación {clabeLast4}. Los cobros entran a tu banco. Cáele no se queda con el dinero.</p>
+            </>
+          ) : clabeState === "validating" ? (
+            <>
+              <p className="font-medium">CLABE terminación {clabeLast4}</p>
+              <p className="mt-1">Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Mientras tanto, tus cobros llegan a la cuenta de respaldo de Cáele.</p>
+            </>
+          ) : clabeState === "simulated" ? (
+            <>
+              <p className="font-medium">CLABE simulada</p>
+              <p className="mt-1">Terminación {clabeLast4}. En la demo queda lista al momento.</p>
+            </>
+          ) : (
+            <>
+              <p className="font-medium">CLABE terminación {clabeLast4}</p>
+              <p className="mt-1">Vuelve a registrar tu CLABE para recibir en tu banco.</p>
+            </>
+          )}
           <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setChanging(true)}>
             Cambiar
           </Button>
@@ -93,7 +114,7 @@ export function AccountForm({
               onChange={(event) => setValues({ ...values, clabe: event.target.value })}
             />
             <p className="text-xs text-muted-foreground">
-              La registramos y cada cobro llega a tu banco. Banxico puede tardar hasta 5 días hábiles en activarla. Cáele no se queda con el dinero.
+              La registramos con Banxico. Puede tardar hasta 5 días hábiles. Mientras se activa, tus cobros llegan a la cuenta de respaldo de Cáele.
             </p>
           </div>
         </>

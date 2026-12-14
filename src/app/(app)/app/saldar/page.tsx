@@ -81,11 +81,14 @@ export default async function SaldarPage({
         hint={`Puedes pagar solo una parte. El máximo es ${formatMXN(owed)}.`}
         youPay={youPay}
         youReceive={youReceive}
-        demo={peyMode() === "mock" || demoChargeCents() !== null}
+        demo={peyMode() === "mock"}
         demoCents={demoChargeCents()}
         noPhone={!debtor.phone10}
-        platformFallback={!ownClabe}
-        note={`CoDi manda una notificación a la app de banco de ${debtor.displayName.split(" ")[0]} y muestra un QR. El dinero entra a la CLABE de ${creditor.displayName.split(" ")[0]}, no a Cáele.${creditor.profileId ? "" : " Quien recibe todavía no tiene cuenta, así que el cobro espera a que registre su CLABE."}`}
+        note={
+          ownClabe
+            ? `El dinero entra a la cuenta de ${creditor.displayName.split(" ")[0]}.`
+            : `CoDi manda una notificación a la app de banco de ${debtor.displayName.split(" ")[0]} y muestra un QR.`
+        }
       />
     </div>
   );

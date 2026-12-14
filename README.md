@@ -6,7 +6,7 @@
 
 **Cuentas claras, amistades largas.**
 
-Cáele parte la cuenta del viaje, la renta o la cena y la cobra con CoDi. Alguien apunta lo que pagó, el grupo ve quién le debe a quién, y quien debe paga desde la app de su banco. Si la CLABE de quien cobra ya está activa, el dinero entra a su banco. Mientras Banxico la activa, el cobro entra a la cuenta CoDi de Cáele.
+Cáele parte la cuenta del viaje, la renta o la cena y la cobra con CoDi. Alguien apunta lo que pagó, el grupo ve quién le debe a quién, y quien debe paga desde la app de su banco. Si la CLABE de quien cobra ya está activa, el dinero entra a su banco. Mientras Banxico la valida, el cobro llega a la cuenta de respaldo de Cáele. Eso se le dice a quien cobra, en su cuenta.
 
 Hecho para el Hackatón México 2026.
 
@@ -25,9 +25,9 @@ Cáele deja la cuenta clara y el cobro en el mismo lugar, sin comisión.
 2. **El grupo.** Amigos, roomies o el viaje. Quien todavía no tiene cuenta entra con nombre y correo o celular. Un enlace `/unirse/…` le deja reclamar su lugar al registrarse.
 3. **El gasto.** Quién pagó (una persona o varias), cuánto, de qué y cómo se parte: partes iguales, montos, porcentajes o partes. Se puede subir la foto del ticket. Con AI Gateway, la foto propone el monto; si no hay llave, el monto se escribe a mano y la foto igual se guarda. También se puede escanear el ticket renglón por renglón.
 4. **El saldo.** **Te deben** y **debes**, por grupo, por amigo y en total. Cada grupo puede simplificar las deudas para que haya menos transferencias.
-5. **Cobrar con CoDi.** Quien debe toca **Pagar con CoDi** o quien cobra toca **Cobrar con CoDi**. El push sale con `POST /codi/pn` y el QR con `POST /codi/qr`. El destino es la CLABE de quien recibe. Si ya se pagaron por fuera, **Registrar pago en efectivo** mueve el saldo. El pago CoDi solo queda saldado cuando llega el webhook firmado y el monto coincide.
+5. **Cobrar con CoDi.** Quien debe toca **Pagar con CoDi** o quien cobra toca **Cobrar con CoDi**. El push sale con `POST /codi/pn` y el QR con `POST /codi/qr`. Si la CLABE ya está activa, el destino es esa cuenta. Si no, el cobro sale sin `bankAccountId` y llega a la cuenta de respaldo de Cáele. Si ya se pagaron por fuera, **Registrar pago en efectivo** mueve el saldo. El pago CoDi queda saldado cuando pey lo confirma y el monto coincide.
 
-En la demo del hackatón cada cobro se hace a un centavo. El saldo del grupo se sigue viendo en pesos.
+Durante el Hackatón México 2026, cada cobro CoDi es de $0.01. El saldo del grupo se sigue viendo en pesos.
 
 <p align="center">
   <img src="docs/readme/portada.png" alt="Portada de Cáele: Pon tu parte. Cobra la tuya." width="100%">
@@ -104,9 +104,9 @@ Para el hackatón: `PEY_MODE=live`, `PEY_API_KEY` de la cuenta pey que ya tiene 
 
 Sigue siendo una CLABE por persona cuando ya está activa: ese cobro manda `bankAccountId`. Si no hay CLABE activa (no está registrada, el id empieza con `mock_`, o Banxico todavía no la activa), el cobro sale **sin** `bankAccountId` y entra a la cuenta CoDi de la API key. En el pago, `bank_account_id` vacío significa ese destino. No hace falta otra columna.
 
-1. Quien quiera recibir en su banco registra la CLABE en **Tu cuenta**. Eso llama a `POST /bank-account`. La pantalla dice que se está activando, hasta 5 días hábiles. Al abrir **Tu cuenta** se consulta `GET /bank-account/{id}`.
-2. Hasta que pase a `ACTIVE`, los cobros de esa persona entran a la cuenta de Cáele. La app lo dice antes de cobrar y en el comprobante.
-3. Quita `DEMO_CHARGE_CENTS` solo cuando ya no quieras cobrar un centavo.
+1. Quien quiera recibir en su banco registra la CLABE en **Tu cuenta**. Eso llama a `POST /bank-account`. La pantalla dice que está en validación, hasta 5 días hábiles. Al abrir **Tu cuenta** se consulta `GET /bank-account/{id}`.
+2. Hasta que pase a `ACTIVE`, los cobros de esa persona llegan a la cuenta de respaldo de Cáele. Solo quien cobra ve esa nota, en **Tu cuenta** y en su cobro. Quien paga no la ve.
+3. `DEMO_CHARGE_CENTS=1` cobra un centavo en el banco y el grupo sigue viendo el monto en pesos. La app no lo anuncia como demo. Quítala solo cuando ya no quieras cobrar un centavo.
 
 Un cobro dura 360 segundos, lo más corto que pey acepta.
 

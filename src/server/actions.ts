@@ -119,12 +119,6 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
   redirect("/app");
 }
 
-/** Form action for the demo buttons. `loginAction` needs the previous state from useActionState. */
-export async function demoLoginAction(formData: FormData) {
-  const result = await loginAction({ error: "" }, formData);
-  if (result.error) redirect(`/entrar?error=${encodeURIComponent(result.error)}`);
-}
-
 export async function logoutAction() {
   if (dataMode() === "mock") await clearSession();
   else {

@@ -15,7 +15,7 @@ async function main() {
   const { transactionId, codiId } = await createPush({
     amountCents: 1,
     phone10,
-    concept: buildConcept("Prueba", true),
+    concept: buildConcept("Prueba"),
     numRef: buildNumRef(),
     metadata: { source: "smoke-charge" },
   });

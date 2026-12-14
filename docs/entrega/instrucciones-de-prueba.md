@@ -34,7 +34,7 @@ Datos de acceso:
 ## 4. Cobra con CoDi
 
 1. En una deuda, toca **Cobrar con CoDi** o **Pagar con CoDi**.
-2. Debe verse el aviso del centavo de demo y el QR.
+2. En vivo se ve el monto del grupo y el QR, sin un aviso de demo. El centavo viaja a pey por `DEMO_CHARGE_CENTS=1`.
 3. Toca **Simular pago CoDi**. El estado pasa a pagado y el saldo baja. Tócalo otra vez: no se vuelve a descontar.
 
 Ese botón solo aparece con `PEY_MODE=mock`. Firma el mismo webhook que pey. No hay un atajo que marque pagado por dentro.
@@ -45,12 +45,12 @@ Si el despliegue está en `PEY_MODE=live`, autoriza el cobro de un centavo en la
 
 ## 5. La CLABE
 
-En **Cuenta** se ve el estado de la CLABE: pendiente, activa o error. En mock, registrarla la deja activa al momento. El texto dice que Banxico puede tardar hasta 5 días hábiles. Si la cuenta de quien recibe no está activa, el cobro no sale.
+En **Cuenta** se ve el estado de la CLABE: en validación, activa o error. En mock, registrarla la deja activa al momento. Si todavía no está activa, el cobro igual sale y llega a la cuenta de respaldo. Solo quien cobra ve esa nota.
 
 ## Qué revisar del uso de CoDi
 
 - El cobro se genera con `POST /codi/pn` al celular de quien debe, y con `POST /codi/qr` como respaldo.
-- Si quien cobra ya tiene CLABE activa, el destino es su `bankAccountId`. Si no, el cobro sale sin `bankAccountId` y entra a la cuenta CoDi de la API key. La pantalla lo dice.
+- Si quien cobra ya tiene CLABE activa, el destino es su `bankAccountId`. Si no, el cobro sale sin `bankAccountId` y llega a la cuenta de respaldo de Cáele. Solo quien cobra ve esa nota.
 - El saldo solo se mueve cuando llega el webhook firmado de pey y el monto coincide con lo enviado.
 - Un webhook repetido no vuelve a descontar.
 - Si el webhook no llega, el sistema consulta `GET /transaction/{id}` antes de vencer el cobro.

@@ -67,7 +67,7 @@ export default async function PagoPage({
         </p>
       ) : null}
       <p className="text-4xl font-semibold tabular-nums">{formatMXN(payment.amountCents)}</p>
-      {(demoCents || mockPey) && payment.method === "codi" ? (
+      {mockPey && payment.method === "codi" ? (
         <p className="rounded-2xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">
           Modo demo: {demoCents ? `el banco vería ${formatMXN(demoCents)} y el grupo sigue viendo ${formatMXN(payment.amountCents)}. ` : ""}
           No se mueve dinero de ningún banco.
@@ -88,11 +88,13 @@ export default async function PagoPage({
             {partial
               ? `Abonaste ${formatMXN(payment.amountCents)}, quedan ${formatMXN(leftCents ?? 0)}.`
               : payment.method === "codi"
-                ? payment.bankAccountId
-                  ? demoCents || mockPey
-                    ? "Modo demo: el centavo no es un depósito real. Cuando la CLABE ya está activa, el dinero entra al banco de quien cobra."
-                    : `El dinero fue a la cuenta de ${creditor.displayName.split(" ")[0]}.`
-                  : `La CLABE de ${creditor.displayName.split(" ")[0]} sigue activándose con Banxico. Por ahora el cobro entra a la cuenta de Cáele, no a su banco.`
+                ? mockPey
+                  ? "Modo demo: el centavo no es un depósito real. Cuando la CLABE ya está activa, el dinero entra al banco de quien cobra."
+                  : payment.bankAccountId
+                    ? `El dinero fue a la cuenta de ${creditor.displayName.split(" ")[0]}.`
+                    : youReceive
+                      ? "Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Mientras tanto, tus cobros llegan a la cuenta de respaldo de Cáele."
+                      : "El pago quedó registrado."
                 : "Quedó apuntado como pago en efectivo."}
           </p>
         </div>
@@ -130,10 +132,12 @@ export default async function PagoPage({
       ) : null}
       {payment.status === "paid" ? null : (
         <p className="text-xs text-muted-foreground">
-          El cobro vence a los 6 minutos.{" "}
+          El cobro vence a los 6 minutos.
           {payment.bankAccountId
-            ? `Entra a la cuenta de ${creditor.displayName.split(" ")[0]}.`
-            : `La CLABE de ${creditor.displayName.split(" ")[0]} sigue activándose con Banxico (hasta 5 días hábiles). Por ahora el cobro entra a la cuenta de Cáele.`}
+            ? ` El dinero entra a la cuenta de ${creditor.displayName.split(" ")[0]}.`
+            : youReceive
+              ? " Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Mientras tanto, tus cobros llegan a la cuenta de respaldo de Cáele."
+              : " CoDi manda una notificación a la app del banco y deja un QR."}
         </p>
       )}
     </div>

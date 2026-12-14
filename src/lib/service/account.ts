@@ -179,7 +179,7 @@ export async function refreshClabe(profile: Profile) {
     await db().updateProfile(profile.id, {
       peyBankAccountId: null,
       codiStatus: "none",
-      codiError: "Esta CLABE era de la demo. Regístrala otra vez para cobrar de verdad.",
+      codiError: "Vuelve a registrar tu CLABE para recibir en tu banco.",
     });
     return;
   }
