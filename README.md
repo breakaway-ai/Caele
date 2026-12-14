@@ -103,7 +103,7 @@ Requiere Node.js 22 o superior. Con los valores de `.env.example` no hace falta 
 Para el hackatón: `PEY_MODE=live`, `PEY_API_KEY` de la cuenta pey, `DEMO_CHARGE_CENTS=1` y `CRON_SECRET`. Cada cobro es de un centavo y siempre lleva el `bankAccountId` de quien recibe. Si la CLABE no está `ACTIVE`, el cobro no sale. `PEY_WEBHOOK_SECRET` es opcional: si no está, `/api/pey` ignora el aviso y no falla. El estado del pago se consulta con `GET /transaction/{id}` y `GET /transaction/codi/qr/{id}`.
 
 1. Quien quiera recibir registra la CLABE en **Tu cuenta**. Eso llama a `POST /bank-account` y queda en validación, hasta 5 días hábiles.
-2. `GET /api/cron/clabe-status` (también acepta POST) pide `Authorization: Bearer $CRON_SECRET`. Sin el secreto responde 503; con uno distinto, 401. Busca cuentas `pending` o `processing` y consulta `GET /bank-account/{id}`. El cron no vive en este repo: Railway llama esa URL. Al abrir **Tu cuenta** se hace la misma consulta, como mucho cada 3 minutos.
+2. Vercel Cron llama `GET /api/cron/clabe-status` una vez al día, a las 06:00 hora de CDMX (`0 12 * * *` en `vercel.json`, para que quepa en el plan Hobby). Manda `Authorization: Bearer $CRON_SECRET` solo. Sin el secreto la ruta responde 503; con uno distinto, 401. Busca cuentas `pending` o `processing` y consulta `GET /bank-account/{id}`. Al abrir **Tu cuenta** se hace la misma consulta, como mucho cada 3 minutos.
 3. Cuando pasa a `ACTIVE`, la pantalla dice que ya se puede cobrar con CoDi. Si queda en `ERROR`, pide registrarla otra vez.
 4. `DEMO_CHARGE_CENTS=1` cobra un centavo en el banco. Quien paga ve ese monto y los últimos 4 de la CLABE antes de confirmar. Quítala solo cuando ya no quieras cobrar un centavo.
 
