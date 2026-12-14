@@ -1,38 +1,38 @@
-# Guion — 3 minutos
+# Guion — 3 minutos, cobro real
 
-Habla en español, a cámara, con la app en el teléfono o en una ventana angosta. `PEY_MODE=mock` y `DEMO_CHARGE_CENTS=1`. Entra con la cuenta de prueba de Vale. Ana ya tiene CLABE activa en la semilla. El correo y la contraseña se entregan al jurado al enviar; no van en este guion.
+Habla en español, con la app a la vista. El cobro es en vivo: `PEY_MODE=live` y cada CoDi es de $0.01. Quien recibe es la cuenta marco@gmail.com, con CLABE ya activa. La contraseña no se dice en el video. Quien paga usa un celular con la app de su banco y CoDi.
 
-## 0:00 — Qué es (25 s)
+## 0:00 — Qué es (20 s)
 
-«Cáele parte la cuenta y la cobra con CoDi. Cáele es el “ánimo, pon tu parte”. El lema es cuentas claras, amistades largas: ves quién debe, y el dinero va del banco de uno al banco del otro. Nosotros no lo tocamos.»
+«Cáele parte la cuenta y la cobra con CoDi. El lema es cuentas claras, amistades largas. El dinero va de la app del banco a la CLABE de quien cobra. Cáele no se queda con él.»
 
-Muestra la portada: **Pon tu parte. Cobra la tuya.**, los tres pasos y CoDi.
+Muestra la portada: **Pon tu parte. Cobra la tuya.**
 
-## 0:25 — El problema (20 s)
+## 0:20 — El grupo (25 s)
 
-«En el viaje a Oaxaca alguien pagó la cabaña, alguien los tacos, alguien la gasolina. El chat se llena de CLABEs y de “¿ya cayó?”. Cáele deja el saldo y el cobro en el mismo lugar.»
+Entra con marco@gmail.com. Inicio: **te deben** y **debes**. Abre un grupo o crea uno y apunta un gasto chico, partes iguales.
 
-## 0:45 — Los gastos (40 s)
+«Aquí se ve quién le debe a quién. Si la CLABE todavía no está activa, CoDi no se habilita. El efectivo sí.»
 
-Entra como Vale. Inicio: **te deben** y **debes**. Abre Viaje a Oaxaca. «El grupo puede simplificar esas deudas o ver cada gasto por separado.»
+## 0:45 — Antes de cobrar (30 s)
 
-Agrega un gasto chico, partes iguales, o enseña uno que ya está. Si hay llave de IA, sube la foto de un ticket y deja que llene el monto. Si no, dilo en una frase: «la foto llena el formulario cuando hay AI Gateway; si no, se guarda y el monto se escribe a mano.»
+Toca **Cobrar con CoDi** o **Pagar con CoDi**.
 
-## 1:25 — Saldar con CoDi (55 s)
+«Antes de enviar se ve quién recibe, los últimos cuatro de su CLABE, y que en el hackatón el banco cobra un centavo. El grupo marca el monto completo.»
 
-«Vale le debe a Ana. Pagar con CoDi.»
+## 1:15 — El cobro (70 s)
 
-En la pantalla del cobro: el monto real, el aviso de que a pey viaja un centavo, el QR y el texto de la notificación. «Esto es un push a la app del banco y un QR por si no llega. El destino es la CLABE de Ana, no una cuenta de Cáele. Banxico puede tardar hasta cinco días hábiles en activar una CLABE nueva; por eso el estado se ve en el perfil.»
+Confirma. Muestra el aviso en la app del banco y el QR en Cáele.
 
-Toca **Simular pago CoDi**. «Este botón firma el mismo webhook que pey. No hay un atajo que marque pagado por dentro.»
+«Esto es un push y un QR. El destino es esa CLABE, no otra cuenta.»
 
-El saldo baja. «Si ya se pagaron en efectivo, también se puede registrar.»
+Autoriza el centavo en el banco. Espera a que la pantalla de Cáele pase a pagado. El saldo del grupo baja.
 
-## 2:20 — Quién no tiene cuenta, y el dinero (25 s)
+«Si el aviso de pey tarda, Cáele consulta el cobro hasta que queda pagado o vence.»
 
-«Alguien puede estar en el grupo sin cuenta. Cuando se registra con su correo, reclama su lugar. El enlace del grupo hace lo mismo.»
+## 2:25 — La CLABE (20 s)
 
-«Una sola llave de pey. Si la CLABE ya está activa, el cobro entra a ese banco. Si Banxico todavía la activa, entra por ahora a la cuenta de Cáele y la pantalla lo dice.»
+Abre **Tu cuenta**. «Registrar una CLABE llama a pey. Banxico puede tardar hasta cinco días hábiles. Cuando queda activa, aquí dice que ya puedes cobrar con CoDi.»
 
 ## 2:45 — Cierre (15 s)
 

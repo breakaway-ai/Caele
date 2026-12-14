@@ -20,6 +20,11 @@ export function SettleForm({
   demo = false,
   demoCents = null,
   noPhone = false,
+  codiReady = false,
+  blockNote = null,
+  collectorName,
+  collectorLast4 = null,
+  hackathonCents = null,
 }: {
   groupId: string;
   debtorId: string;
@@ -33,6 +38,11 @@ export function SettleForm({
   demo?: boolean;
   demoCents?: number | null;
   noPhone?: boolean;
+  codiReady?: boolean;
+  blockNote?: string | null;
+  collectorName: string;
+  collectorLast4?: string | null;
+  hackathonCents?: number | null;
 }) {
   const [state, action] = useActionState(settleAction, { error: "" });
   const [amount, setAmount] = useState(pesos);
@@ -70,9 +80,26 @@ export function SettleForm({
           Sin celular de 10 dígitos no sale la notificación a la app del banco. El QR sí sirve.
         </p>
       ) : null}
+      {codiReady ? (
+        <p className="rounded-2xl border bg-card px-4 py-3 text-sm" role="status">
+          El cobro entra a {collectorName}
+          {collectorLast4 ? `, CLABE terminación ${collectorLast4}` : ""}.{" "}
+          {hackathonCents
+            ? `Durante el Hackatón México 2026 el cobro CoDi es de ${formatMXN(hackathonCents)}; en el grupo se marca como saldado el monto de arriba.`
+            : `El banco cobra el monto de arriba.`}
+        </p>
+      ) : blockNote ? (
+        <p className="rounded-2xl border bg-card px-4 py-3 text-sm" role="status">
+          {blockNote}
+        </p>
+      ) : null}
       <div className="flex flex-col gap-2">
-        {youPay ? <PendingButton name="channel" value="codi-pay" className="h-11" disabled={over} idle="Pagar con CoDi" busy="Enviando…" /> : null}
-        {youReceive ? <PendingButton name="channel" value="codi-request" className="h-11" disabled={over} idle="Cobrar con CoDi" busy="Enviando…" /> : null}
+        {youPay ? (
+          <PendingButton name="channel" value="codi-pay" className="h-11" disabled={over || !codiReady} idle="Pagar con CoDi" busy="Enviando…" />
+        ) : null}
+        {youReceive ? (
+          <PendingButton name="channel" value="codi-request" className="h-11" disabled={over || !codiReady} idle="Cobrar con CoDi" busy="Enviando…" />
+        ) : null}
         <PendingButton name="channel" value="cash" variant="outline" className="h-11" disabled={over} idle="Registrar pago en efectivo" busy="Guardando…" />
       </div>
       <p className="text-xs text-muted-foreground">{note}</p>

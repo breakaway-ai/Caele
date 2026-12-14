@@ -68,6 +68,11 @@ export function requirePeyWebhookSecret(): string {
   throw new Error("Falta PEY_WEBHOOK_SECRET.");
 }
 
+/** Bearer secret for /api/cron/clabe-status. Empty means the route answers 503. */
+export function cronSecret(): string | null {
+  return present("CRON_SECRET") ?? null;
+}
+
 /** Header secret for POST /api/dev/pey/confirm. Empty means the route stays closed. */
 export function peyMockSecret(): string | null {
   return present("PEY_MOCK_SECRET") ?? null;

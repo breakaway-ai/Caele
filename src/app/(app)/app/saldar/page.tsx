@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/current";
 import { debtSentence, settledSentence } from "@/lib/domain/balance";
 import { formatMXN } from "@/lib/domain/money";
-import { chargeableBankAccountId, debtInContext } from "@/lib/service/payments";
+import { codiBlock, codiBlockNote, debtInContext } from "@/lib/service/payments";
 import { demoChargeCents, peyMode } from "@/lib/env";
 import { loadPerson } from "@/lib/service/people";
 import { db } from "@/lib/service/common";
@@ -44,9 +44,8 @@ export default async function SaldarPage({
   const youPay = me.id === debtor.id;
   const youReceive = me.id === creditor.id;
   const creditorProfile = creditor.profileId ? await db().profile(creditor.profileId) : null;
-  const ownClabe = Boolean(
-    creditorProfile?.codiStatus === "active" && chargeableBankAccountId(creditorProfile.peyBankAccountId),
-  );
+  const block = codiBlock(creditorProfile);
+  const blockNote = codiBlockNote(creditor.displayName, block);
   const pesos = (owed / 100).toFixed(2);
   return (
     <div className="flex flex-col gap-5">
@@ -84,10 +83,15 @@ export default async function SaldarPage({
         demo={peyMode() === "mock"}
         demoCents={demoChargeCents()}
         noPhone={!debtor.phone10}
+        codiReady={block === "ready"}
+        blockNote={blockNote}
+        collectorName={creditor.displayName.split(" ")[0]}
+        collectorLast4={creditorProfile?.clabeLast4 ?? null}
+        hackathonCents={demoChargeCents()}
         note={
-          ownClabe
+          block === "ready"
             ? `El dinero entra a la cuenta de ${creditor.displayName.split(" ")[0]}.`
-            : `CoDi manda una notificación a la app de banco de ${debtor.displayName.split(" ")[0]} y muestra un QR.`
+            : `Puedes registrar el pago en efectivo. CoDi se habilita cuando la CLABE de ${creditor.displayName.split(" ")[0]} esté activa.`
         }
       />
     </div>

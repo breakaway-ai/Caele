@@ -12,7 +12,7 @@ El cliente de pey sigue el mismo contrato que el de Pa' llevar, del mismo equipo
 
 | Servicio | Para qué se usa |
 | --- | --- |
-| API de pey | Generar cobros CoDi (push y QR), dar de alta la CLABE, consultar transacciones y recibir webhooks de pago. |
+| API de pey | Generar cobros CoDi (push y QR) solo hacia una CLABE `ACTIVE`, dar de alta la CLABE, consultar `GET /bank-account/{id}` y las transacciones, y recibir webhooks de pago. |
 | Supabase | Base de datos Postgres, autenticación y tiempo real. En local se puede correr sin ella. |
 | Vercel | Alojamiento de la aplicación. |
 | Vercel AI Gateway (AI SDK, modelo Claude) | Opcional. Lee la foto del ticket y propone el monto. |

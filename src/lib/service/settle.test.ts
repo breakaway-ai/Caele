@@ -85,14 +85,15 @@ describe("saldar con CoDi", () => {
     });
     const owed = await debtInContext(IDS.oaxaca, IDS.valeP, IDS.luisP);
     expect(owed).toBeGreaterThan(0);
-    const fallbackId = await startCodi(vale, {
-      groupId: IDS.oaxaca,
-      debtorPersonId: IDS.valeP,
-      creditorPersonId: IDS.luisP,
-      amountCents: owed,
-      intent: "pay",
-    });
-    expect((await repo.payment(fallbackId))?.bankAccountId).toBeNull();
+    await expect(
+      startCodi(vale, {
+        groupId: IDS.oaxaca,
+        debtorPersonId: IDS.valeP,
+        creditorPersonId: IDS.luisP,
+        amountCents: owed,
+        intent: "pay",
+      }),
+    ).rejects.toThrow(/CLABE/);
 
     const cash = await recordCash(vale, {
       groupId: IDS.oaxaca,
@@ -120,33 +121,28 @@ describe("saldar con CoDi", () => {
     await expect(simulatePaymentFor(luis, paymentId)).rejects.toThrow(/simular/);
   });
 
-  it("en live manda el cobro a la cuenta de la API key si la CLABE es de la demo", async () => {
+  it("en live no cobra si la CLABE guardada es de la demo", async () => {
     const repo = new MockRepo(path.join(dir, "caele.json"));
     setRepo(repo);
     const vale = await repo.profile(IDS.vale);
     if (!vale) throw new Error("falta la semilla");
     process.env.PEY_MODE = "live";
     process.env.PEY_API_KEY = "test-key";
-    const bodies: unknown[] = [];
-    setPeyFetcher(async (_input, init) => {
-      const url = String(_input);
-      if (init?.body) bodies.push(JSON.parse(String(init.body)));
-      if (url.endsWith("/codi/pn")) return new Response(JSON.stringify({ transactionId: "T1", codiId: "C1" }), { status: 200 });
-      if (url.endsWith("/codi/qr")) {
-        return new Response(JSON.stringify({ id: "Q1", qrString: '{"TYP":20,"v":{"DEV":"1"},"ic":{"IDC":"x","SER":1},"CRY":"y"}' }), { status: 200 });
-      }
-      return new Response("{}", { status: 404 });
+    let called = false;
+    setPeyFetcher(async () => {
+      called = true;
+      return new Response("{}", { status: 500 });
     });
-    const paymentId = await startCodi(vale, {
-      groupId: IDS.oaxaca,
-      debtorPersonId: IDS.valeP,
-      creditorPersonId: IDS.anaP,
-      amountCents: 100,
-      intent: "pay",
-    });
-    const sent = await repo.payment(paymentId);
-    expect(sent?.bankAccountId).toBeNull();
-    expect(bodies.every((body) => !body || typeof body !== "object" || !("bankAccountId" in body))).toBe(true);
+    await expect(
+      startCodi(vale, {
+        groupId: IDS.oaxaca,
+        debtorPersonId: IDS.valeP,
+        creditorPersonId: IDS.anaP,
+        amountCents: 100,
+        intent: "pay",
+      }),
+    ).rejects.toThrow(/CLABE/);
+    expect(called).toBe(false);
   });
 
   it("en live manda bankAccountId cuando la CLABE ya está activa", async () => {

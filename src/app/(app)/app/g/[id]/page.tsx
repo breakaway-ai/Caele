@@ -5,8 +5,9 @@ import { debtSentence, paidLine, paymentLine } from "@/lib/domain/balance";
 import { categoryLabel } from "@/lib/domain/categories";
 import { formatDay } from "@/lib/domain/time";
 import { formatMXN } from "@/lib/domain/money";
-import { AppError } from "@/lib/service/common";
+import { AppError, db } from "@/lib/service/common";
 import { groupDetail } from "@/lib/service/home";
+import { codiBlock, codiBlockNote } from "@/lib/service/payments";
 import { appUrl } from "@/lib/env";
 import { Money } from "@/components/money";
 import { SimplifySwitch } from "@/components/simplify-switch";
@@ -36,6 +37,10 @@ export default async function GroupPage({
   const card = data.card;
   const me = data.me;
   const name = (personId: string) => people.find((person) => person.id === personId)?.displayName ?? "Alguien";
+  const receiverProfiles = await Promise.all(
+    people.map(async (person) => [person.id, person.profileId ? await db().profile(person.profileId) : null] as const),
+  );
+  const receiverOf = new Map(receiverProfiles);
   const yours = card.plan.filter((transfer) => transfer.fromId === me.id || transfer.toId === me.id);
   const others = card.plan.filter((transfer) => transfer.fromId !== me.id && transfer.toId !== me.id);
   const rows: ExpenseRowModel[] = expenses.map((expense) => {
@@ -101,12 +106,12 @@ export default async function GroupPage({
               <p className="rounded-2xl border border-dashed px-4 py-6 text-sm text-muted-foreground">Nadie le debe a nadie. Cuando haya un gasto, aparece aquí.</p>
             ) : (
               <>
-                <DebtList transfers={yours} meId={me.id} name={name} groupId={group.id} />
+                <DebtList transfers={yours} meId={me.id} name={name} groupId={group.id} receiverOf={receiverOf} />
                 {others.length > 0 ? (
                   <div className="mt-1">
                     <h3 className="text-sm text-muted-foreground">Entre otros</h3>
                     <div className="mt-2 opacity-80">
-                      <DebtList transfers={others} meId={me.id} name={name} groupId={group.id} muted />
+                      <DebtList transfers={others} meId={me.id} name={name} groupId={group.id} receiverOf={receiverOf} muted />
                     </div>
                   </div>
                 ) : null}
@@ -160,12 +165,14 @@ function DebtList({
   meId,
   name,
   groupId,
+  receiverOf,
   muted = false,
 }: {
   transfers: { fromId: string; toId: string; amountCents: number }[];
   meId: string;
   name: (id: string) => string;
   groupId: string;
+  receiverOf: Map<string, { codiStatus: "none" | "pending" | "processing" | "active" | "error"; peyBankAccountId: string | null } | null>;
   muted?: boolean;
 }) {
   if (transfers.length === 0) return null;
@@ -182,6 +189,8 @@ function DebtList({
           amount: formatMXN(transfer.amountCents),
         });
         const mine = transfer.fromId === meId || transfer.toId === meId;
+        const block = codiBlock(receiverOf.get(transfer.toId) ?? null);
+        const blocked = codiBlockNote(name(transfer.toId), block);
         return (
           <li key={`${transfer.fromId}-${transfer.toId}`} className="rounded-2xl border bg-card px-4 py-3">
             <p className={muted ? "text-sm text-muted-foreground" : "text-sm font-medium"}>{sentence}</p>
@@ -190,15 +199,22 @@ function DebtList({
                 <Money cents={transfer.amountCents} />
               </p>
             ) : null}
+            {blocked ? <p className="mt-2 text-sm text-muted-foreground">{blocked}</p> : null}
             {mine ? (
               <div className="mt-2 flex flex-wrap gap-2">
-                {transfer.fromId === meId ? (
-                  <Button size="sm" render={<Link href={href} />}>
-                    Pagar con CoDi
-                  </Button>
+                {block === "ready" ? (
+                  transfer.fromId === meId ? (
+                    <Button size="sm" render={<Link href={href} />}>
+                      Pagar con CoDi
+                    </Button>
+                  ) : (
+                    <Button size="sm" render={<Link href={href} />}>
+                      Cobrar con CoDi
+                    </Button>
+                  )
                 ) : (
-                  <Button size="sm" render={<Link href={href} />}>
-                    Cobrar con CoDi
+                  <Button size="sm" disabled>
+                    {transfer.fromId === meId ? "Pagar con CoDi" : "Cobrar con CoDi"}
                   </Button>
                 )}
                 <Button size="sm" variant="outline" render={<Link href={`${href}&cash=1`} />}>

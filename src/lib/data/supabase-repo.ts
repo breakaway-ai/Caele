@@ -234,6 +234,13 @@ export class SupabaseRepo implements Repo {
     return row ? profileFrom(row) : null;
   }
 
+  async profilesAwaitingCodi() {
+    const data = await rows<Row>(
+      this.sb().from("profiles").select("*").in("codi_status", ["pending", "processing"]).not("pey_bank_account_id", "is", null),
+    );
+    return data.map(profileFrom);
+  }
+
   async profileByBank(peyBankAccountId: string) {
     const row = await maybe<Row>(this.sb().from("profiles").select("*").eq("pey_bank_account_id", peyBankAccountId).maybeSingle());
     return row ? profileFrom(row) : null;

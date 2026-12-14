@@ -19,6 +19,28 @@ export function chargeableBankAccountId(id: string | null | undefined): string |
   return id;
 }
 
+export type CodiBlock = "ready" | "missing" | "validating" | "error";
+
+/** CoDi only leaves the app when the receiver's own CLABE is ACTIVE at pey. */
+export function codiBlock(profile: { codiStatus: Profile["codiStatus"]; peyBankAccountId: string | null } | null): CodiBlock {
+  if (chargeableBankAccountId(profile?.codiStatus === "active" ? profile.peyBankAccountId : null)) return "ready";
+  if (!profile?.peyBankAccountId || profile.codiStatus === "none") return "missing";
+  if (peyMode() === "live" && profile.peyBankAccountId.startsWith("mock_")) return "missing";
+  if (profile.codiStatus === "error") return "error";
+  if (profile.codiStatus === "pending" || profile.codiStatus === "processing") return "validating";
+  return "missing";
+}
+
+export function codiBlockNote(name: string, block: CodiBlock): string | null {
+  const who = name.trim().split(/\s+/)[0] || name;
+  if (block === "ready") return null;
+  if (block === "validating") {
+    return `${who} todavía no puede recibir CoDi: su CLABE está en validación con Banxico (hasta 5 días hábiles).`;
+  }
+  if (block === "error") return `${who} todavía no puede recibir CoDi. Pídele que revise su CLABE y la registre otra vez.`;
+  return `${who} aún no registra su CLABE.`;
+}
+
 export async function debtInContext(groupId: string | null, fromId: string, toId: string) {
   const { plan } = await loadLedger(groupId, [fromId, toId]);
   return edgeAmount(plan, fromId, toId);
@@ -95,10 +117,12 @@ export async function startCodi(profile: Profile, input: SettleInput) {
     input.groupId ? db().group(input.groupId) : Promise.resolve(null),
     findOpen(input),
   ]);
-  const ownClabe = chargeableBankAccountId(
-    creditorProfile?.codiStatus === "active" ? creditorProfile.peyBankAccountId : null,
-  );
-  if (open) return open.id;
+  const block = codiBlock(creditorProfile);
+  const ownClabe = block === "ready" ? chargeableBankAccountId(creditorProfile?.peyBankAccountId) : null;
+  if (!ownClabe) {
+    throw new AppError(codiBlockNote(creditor.displayName, block) ?? "No se puede cobrar con CoDi.");
+  }
+  if (open && open.bankAccountId) return open.id;
 
   const phone = debtorProfile?.phone10 ?? debtor.phone10;
   const now = new Date();
@@ -136,7 +160,7 @@ export async function startCodi(profile: Profile, input: SettleInput) {
     concept,
     numRef: payment.numRef,
     metadata,
-    ...(ownClabe ? { bankAccountId: ownClabe } : {}),
+    bankAccountId: ownClabe,
   };
 
   try {

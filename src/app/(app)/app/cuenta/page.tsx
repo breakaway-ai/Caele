@@ -9,10 +9,10 @@ import { AccountForm, LogoutButton, RefreshClabe } from "./forms";
 
 const statusCopy: Record<string, { label: string; detail: string }> = {
   none: { label: "Sin registrar", detail: "Registra tu CLABE para poder recibir un cobro CoDi." },
-  pending: { label: "En validación", detail: "Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Mientras tanto, tus cobros llegan a la cuenta de respaldo de Cáele." },
-  processing: { label: "En validación", detail: "Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Mientras tanto, tus cobros llegan a la cuenta de respaldo de Cáele." },
-  active: { label: "Activa", detail: "Los cobros CoDi entran a esta cuenta." },
-  error: { label: "Error", detail: "Revisa el dato con tu banco y vuelve a registrarla." },
+  pending: { label: "En validación", detail: "Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Cuando Banxico la active podrás cobrar con CoDi." },
+  processing: { label: "En validación", detail: "Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Cuando Banxico la active podrás cobrar con CoDi." },
+  active: { label: "Activa", detail: "Ya puedes cobrar con CoDi." },
+  error: { label: "Error", detail: "Revisa tu CLABE y regístrala otra vez." },
 };
 
 export default function CuentaPage({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
