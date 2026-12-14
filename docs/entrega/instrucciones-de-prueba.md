@@ -1,73 +1,41 @@
 # Instrucciones para probar Cáele
 
-Tiempo estimado: 5 minutos. Costo: un centavo por cobro (modo demostración). El saldo del grupo se ve en pesos.
+Tiempo estimado: 5 minutos. Durante el Hackatón México 2026 cada cobro CoDi es de $0.01. El grupo marca el monto real como saldado.
 
 ## Lo que necesitas
 
 - Un navegador. En el teléfono se ve igual.
-- Para un cobro real: la app de un banco mexicano con CoDi activado (BBVA, Banorte, Santander, Citibanamex, HSBC, Nu, etc.). En la demo desplegada también puedes simular el aviso de pey, sin banco.
+- La app de un banco mexicano con CoDi (BBVA, Banorte, Santander, Citibanamex, HSBC, Nu u otro) y un celular que reciba la notificación.
+- La cuenta del jurado. El correo es marco@gmail.com. La contraseña se entrega en el formulario de envío, no en este documento. Esa cuenta ya tiene una CLABE activa para recibir.
 
-Datos de acceso:
-
-- Demo pública: https://caele-gamma.vercel.app
-- Entrar: https://caele-gamma.vercel.app/entrar
-- Usuario y contraseña de prueba: se entregan al enviar el proyecto, solo para el jurado. No están en este documento.
+App: https://caele-gamma.vercel.app. Entrar: https://caele-gamma.vercel.app/entrar.
 
 ## 1. Entra
 
 1. Abre https://caele-gamma.vercel.app/entrar.
-2. Abre **Cuentas de prueba para explorar** y entra con **Vale**.
+2. Escribe el correo marco@gmail.com y la contraseña del formulario.
 3. Llegas a **Tus cuentas**, con **Te deben** y **Debes**.
 
-## 2. Mira un grupo
+## 2. El grupo y el gasto
 
-1. Abre **Viaje a Oaxaca** (o el grupo que esté en la demo).
-2. Revisa **Quién le debe a quién** y la lista de gastos.
-3. Apaga y prende **Simplificar deudas**. Cambia quién le paga a quién, no el total.
+1. Abre un grupo que ya exista, o crea uno en **Grupos**.
+2. Invita con el enlace o agrega a la persona que va a pagar. Necesita celular de 10 dígitos para el aviso CoDi.
+3. Toca **Agregar gasto**. Elige quién pagó, un monto y cómo se parte. Guarda.
+4. Si quieres, usa **Escanear ticket**. Sin llave de AI Gateway el monto se escribe a mano y la foto igual se guarda.
 
-## 3. Apunta un gasto
+## 3. Cobra con CoDi
 
-1. Toca **Agregar gasto**.
-2. Elige quién pagó, un monto chico y partes iguales. Guarda.
-3. Si quieres la foto: en el mismo formulario súbela, o usa **Escanear ticket**. Sin llave de AI Gateway el monto se escribe a mano y la foto igual se guarda.
+1. En **Quién le debe a quién**, toca **Cobrar con CoDi** o **Pagar con CoDi**.
+2. Antes de confirmar se ve el nombre de quien recibe, los últimos 4 de su CLABE y el texto de que el cobro CoDi es de $0.01.
+3. Confirma. Llega un aviso a la app del banco y, en la pantalla, un QR.
+4. Autoriza el cobro de $0.01 en la app del banco, o escanea el QR con CoDi.
+5. El saldo del grupo baja cuando pey avisa el pago o cuando Cáele consulta el cobro. No hace falta ningún botón de simulación.
 
-## 4. Cobra con CoDi
-
-1. En una deuda, toca **Cobrar con CoDi** o **Pagar con CoDi**.
-2. En vivo se ve el monto del grupo y el QR, sin un aviso de demo. El centavo viaja a pey por `DEMO_CHARGE_CENTS=1`.
-3. Toca **Simular pago CoDi**. El estado pasa a pagado y el saldo baja. Tócalo otra vez: no se vuelve a descontar.
-
-Ese botón solo aparece con `PEY_MODE=mock`. Firma el mismo webhook que pey. No hay un atajo que marque pagado por dentro.
-
-Si el despliegue está en `PEY_MODE=live`, autoriza el cobro de un centavo en la app del banco, o escanea el QR. El saldo cambia cuando pey avisa.
-
-**Registrar pago en efectivo** mueve el saldo sin pey, para cuando ya se pagaron por fuera.
-
-## 5. La CLABE
-
-En **Cuenta** se ve el estado de la CLABE: en validación, activa o error. En mock, registrarla la deja activa al momento. Si todavía no está activa, el cobro igual sale y llega a la cuenta de respaldo. Solo quien cobra ve esa nota.
+Si la CLABE de quien recibe todavía no está activa, **Pagar con CoDi** y **Cobrar con CoDi** quedan deshabilitados. **Efectivo** sigue disponible.
 
 ## Qué revisar del uso de CoDi
 
-- El cobro se genera con `POST /codi/pn` al celular de quien debe, y con `POST /codi/qr` como respaldo.
-- Si quien cobra ya tiene CLABE activa, el destino es su `bankAccountId`. Si no, el cobro sale sin `bankAccountId` y llega a la cuenta de respaldo de Cáele. Solo quien cobra ve esa nota.
-- El saldo solo se mueve cuando llega el webhook firmado de pey y el monto coincide con lo enviado.
-- Un webhook repetido no vuelve a descontar.
-- Si el webhook no llega, el sistema consulta `GET /transaction/{id}` antes de vencer el cobro.
-
-## Cobro en vivo
-
-`PEY_MODE=live`, `PEY_API_KEY` y `DEMO_CHARGE_CENTS=1`. `PEY_WEBHOOK_SECRET` puede ir vacío: el cobro se confirma consultando a pey, no esperando el webhook. Registrar la CLABE llama a `POST /bank-account` y queda en activación hasta 5 días hábiles. Mientras tanto el cobro entra a la cuenta de Cáele.
-
-## Correr el código (opcional)
-
-```bash
-npm install
-cp .env.example .env.local
-npm test
-npm run typecheck
-npm run build
-npm run dev
-```
-
-Con los valores de `.env.example` no hace falta Supabase ni pey. La primera visita crea `.data/caele.json`. El esquema de la base está en `supabase/migrations/`.
+- El cobro sale con `POST /codi/pn` y con `POST /codi/qr`, y siempre lleva el `bankAccountId` de quien recibe.
+- Sin CLABE `ACTIVE` no se crea el cobro.
+- El estado se confirma con el webhook, si está configurado, o consultando `GET /transaction/{id}` y `GET /transaction/codi/qr/{id}`.
+- Un aviso repetido no vuelve a descontar.

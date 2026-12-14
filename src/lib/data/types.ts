@@ -184,6 +184,8 @@ export type Repo = {
   profileByEmail(email: string): Promise<Profile | null>;
   profileByPhone(phone10: string): Promise<Profile | null>;
   profileByBank(peyBankAccountId: string): Promise<Profile | null>;
+  /** Profiles whose CLABE is still PENDING or PROCESSING at pey. */
+  profilesAwaitingCodi(): Promise<Profile[]>;
   verifyPassword(email: string, password: string): Promise<Profile | null>;
   insertProfile(profile: StoredProfile): Promise<void>;
   updateProfile(id: string, patch: Partial<Profile>): Promise<void>;

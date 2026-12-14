@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Check } from "lucide-react";
 import { requireProfile } from "@/lib/auth/current";
 import { formatMXN } from "@/lib/domain/money";
-import { AppError } from "@/lib/service/common";
+import { AppError, db } from "@/lib/service/common";
 import { paymentView } from "@/lib/service/payments";
 import { LiveRefresh } from "@/components/live-refresh";
 import { PaidCelebration } from "@/components/celebrate";
@@ -38,6 +38,9 @@ export default async function PagoPage({
     throw error;
   }
   const { payment, debtor, creditor, youPay, youReceive, leftCents, demoCents, mockPey } = view;
+  const creditorProfile = creditor.profileId ? await db().profile(creditor.profileId) : null;
+  const creditorFirst = creditor.displayName.split(" ")[0];
+  const last4 = creditorProfile?.clabeLast4;
   const settled = payment.status === "paid" && leftCents === 0;
   const partial = payment.status === "paid" && leftCents !== null && leftCents > 0;
   const back = payment.groupId ? `/app/g/${payment.groupId}` : "/app";
@@ -67,6 +70,15 @@ export default async function PagoPage({
         </p>
       ) : null}
       <p className="text-4xl font-semibold tabular-nums">{formatMXN(payment.amountCents)}</p>
+      {payment.method === "codi" && payment.bankAccountId ? (
+        <p className="rounded-2xl border bg-card px-4 py-3 text-sm" role="status">
+          El cobro entra a {creditorFirst}
+          {last4 ? `, CLABE terminación ${last4}` : ""}.{" "}
+          {payment.chargeCents !== payment.amountCents
+            ? `Durante el Hackatón México 2026 el cobro CoDi es de ${formatMXN(payment.chargeCents)}; en el grupo se marca como saldado ${formatMXN(payment.amountCents)}.`
+            : `El banco cobra ${formatMXN(payment.chargeCents)}.`}
+        </p>
+      ) : null}
       {mockPey && payment.method === "codi" ? (
         <p className="rounded-2xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">
           Modo demo: {demoCents ? `el banco vería ${formatMXN(demoCents)} y el grupo sigue viendo ${formatMXN(payment.amountCents)}. ` : ""}
@@ -91,10 +103,8 @@ export default async function PagoPage({
                 ? mockPey
                   ? "Modo demo: el centavo no es un depósito real. Cuando la CLABE ya está activa, el dinero entra al banco de quien cobra."
                   : payment.bankAccountId
-                    ? `El dinero fue a la cuenta de ${creditor.displayName.split(" ")[0]}.`
-                    : youReceive
-                      ? "Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Mientras tanto, tus cobros llegan a la cuenta de respaldo de Cáele."
-                      : "El pago quedó registrado."
+                    ? `El dinero fue a la cuenta de ${creditorFirst}${last4 ? `, CLABE terminación ${last4}` : ""}.`
+                    : "El pago quedó registrado."
                 : "Quedó apuntado como pago en efectivo."}
           </p>
         </div>
@@ -134,10 +144,8 @@ export default async function PagoPage({
         <p className="text-xs text-muted-foreground">
           El cobro vence a los 6 minutos.
           {payment.bankAccountId
-            ? ` El dinero entra a la cuenta de ${creditor.displayName.split(" ")[0]}.`
-            : youReceive
-              ? " Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Mientras tanto, tus cobros llegan a la cuenta de respaldo de Cáele."
-              : " CoDi manda una notificación a la app del banco y deja un QR."}
+            ? ` El dinero entra a la cuenta de ${creditorFirst}.`
+            : " CoDi manda una notificación a la app del banco y deja un QR."}
         </p>
       )}
     </div>

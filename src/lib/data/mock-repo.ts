@@ -90,6 +90,17 @@ export class MockRepo implements Repo {
     });
   }
 
+  profilesAwaitingCodi() {
+    return this.run((db) =>
+      db.profiles
+        .filter(
+          (item) =>
+            (item.codiStatus === "pending" || item.codiStatus === "processing") && Boolean(item.peyBankAccountId),
+        )
+        .map(publicProfile),
+    );
+  }
+
   profileByBank(peyBankAccountId: string) {
     return this.run((db) => {
       const found = db.profiles.find((item) => item.peyBankAccountId === peyBankAccountId);

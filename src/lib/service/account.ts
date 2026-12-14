@@ -7,7 +7,7 @@ import { getBankAccount, registerBankAccount, type RegisteredAccount } from "@/l
 import { AppError, db } from "./common";
 import { ensurePerson, normalizeEmail } from "./people";
 
-function mapStatus(status: RegisteredAccount["codiStatus"]): CodiStatus {
+export function mapStatus(status: RegisteredAccount["codiStatus"]): CodiStatus {
   if (status === "ACTIVE") return "active";
   if (status === "PROCESSING") return "processing";
   if (status === "ERROR") return "error";
@@ -157,13 +157,21 @@ export async function saveClabe(profile: Profile, holder: string, clabe: string)
     clabeLast4: clabeLast4(normalized),
     peyBankAccountId: registered.id,
     codiStatus: mapStatus(registered.codiStatus),
-    codiError: registered.errorMessage ?? null,
+    codiError: mapStatus(registered.codiStatus) === "error" ? "Revisa tu CLABE y regístrala otra vez." : null,
   });
 }
 
-/** Asks pey for the current CLABE status. Safe to call on every visit to Cuenta. */
+const refreshedAt = new Map<string, number>();
+const REFRESH_GAP_MS = 3 * 60 * 1000;
+
+/** Asks pey for the CLABE status, at most once every few minutes per account. */
 export async function refreshClabeOnView(profile: Profile): Promise<Profile> {
   if (peyMode() !== "live" || !profile.peyBankAccountId) return profile;
+  if (!profile.peyBankAccountId.startsWith("mock_")) {
+    const last = refreshedAt.get(profile.id) ?? 0;
+    if (Date.now() - last < REFRESH_GAP_MS) return profile;
+    refreshedAt.set(profile.id, Date.now());
+  }
   try {
     await refreshClabe(profile);
   } catch (error) {
@@ -171,6 +179,31 @@ export async function refreshClabeOnView(profile: Profile): Promise<Profile> {
     return profile;
   }
   return (await db().profile(profile.id)) ?? profile;
+}
+
+/** Polls pey for every CLABE still pending or processing. A no-op in mock mode. */
+export async function syncClabeStatuses(): Promise<{ checked: number; activated: number; errored: number }> {
+  if (peyMode() === "mock") return { checked: 0, activated: 0, errored: 0 };
+  const waiting = (await db().profilesAwaitingCodi()).filter(
+    (profile) => profile.peyBankAccountId && !profile.peyBankAccountId.startsWith("mock_"),
+  );
+  let activated = 0;
+  let errored = 0;
+  for (const profile of waiting) {
+    try {
+      const account = await getBankAccount(profile.peyBankAccountId!);
+      const status = mapStatus(account.codiStatus);
+      await db().updateProfile(profile.id, {
+        codiStatus: status,
+        codiError: status === "error" ? "Revisa tu CLABE y regístrala otra vez." : null,
+      });
+      if (status === "active") activated += 1;
+      if (status === "error") errored += 1;
+    } catch (error) {
+      console.error(`[pey] no se pudo consultar la CLABE de ${profile.id}`, error);
+    }
+  }
+  return { checked: waiting.length, activated, errored };
 }
 
 export async function refreshClabe(profile: Profile) {
@@ -184,8 +217,9 @@ export async function refreshClabe(profile: Profile) {
     return;
   }
   const account = await getBankAccount(profile.peyBankAccountId);
+  const status = mapStatus(account.codiStatus);
   await db().updateProfile(profile.id, {
-    codiStatus: mapStatus(account.codiStatus),
-    codiError: account.errorMessage ?? null,
+    codiStatus: status,
+    codiError: status === "error" ? "Revisa tu CLABE y regístrala otra vez." : null,
   });
 }

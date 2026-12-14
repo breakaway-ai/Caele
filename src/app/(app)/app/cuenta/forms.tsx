@@ -67,12 +67,12 @@ export function AccountForm({
           {clabeState === "active" ? (
             <>
               <p className="font-medium">CLABE registrada</p>
-              <p className="mt-1">Terminación {clabeLast4}. Los cobros entran a tu banco. Cáele no se queda con el dinero.</p>
+              <p className="mt-1">Terminación {clabeLast4}. Ya puedes cobrar con CoDi. El dinero entra a tu banco.</p>
             </>
           ) : clabeState === "validating" ? (
             <>
               <p className="font-medium">CLABE terminación {clabeLast4}</p>
-              <p className="mt-1">Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Mientras tanto, tus cobros llegan a la cuenta de respaldo de Cáele.</p>
+              <p className="mt-1">Tu CLABE está en validación con Banxico (hasta 5 días hábiles). Cuando Banxico la active podrás cobrar con CoDi.</p>
             </>
           ) : clabeState === "simulated" ? (
             <>
@@ -114,7 +114,7 @@ export function AccountForm({
               onChange={(event) => setValues({ ...values, clabe: event.target.value })}
             />
             <p className="text-xs text-muted-foreground">
-              La registramos con Banxico. Puede tardar hasta 5 días hábiles. Mientras se activa, tus cobros llegan a la cuenta de respaldo de Cáele.
+              La registramos con Banxico. Puede tardar hasta 5 días hábiles. Cuando la active podrás cobrar con CoDi.
             </p>
           </div>
         </>

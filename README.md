@@ -6,7 +6,7 @@
 
 **Cuentas claras, amistades largas.**
 
-Cáele parte la cuenta del viaje, la renta o la cena y la cobra con CoDi. Alguien apunta lo que pagó, el grupo ve quién le debe a quién, y quien debe paga desde la app de su banco. Si la CLABE de quien cobra ya está activa, el dinero entra a su banco. Mientras Banxico la valida, el cobro llega a la cuenta de respaldo de Cáele. Eso se le dice a quien cobra, en su cuenta.
+Cáele parte la cuenta del viaje, la renta o la cena y la cobra con CoDi. Alguien apunta lo que pagó, el grupo ve quién le debe a quién, y quien debe paga desde la app de su banco. El dinero entra a la CLABE de quien cobra, y solo si Banxico ya la marcó activa.
 
 Hecho para el Hackatón México 2026.
 
@@ -25,9 +25,9 @@ Cáele deja la cuenta clara y el cobro en el mismo lugar, sin comisión.
 2. **El grupo.** Amigos, roomies o el viaje. Quien todavía no tiene cuenta entra con nombre y correo o celular. Un enlace `/unirse/…` le deja reclamar su lugar al registrarse.
 3. **El gasto.** Quién pagó (una persona o varias), cuánto, de qué y cómo se parte: partes iguales, montos, porcentajes o partes. Se puede subir la foto del ticket. Con AI Gateway, la foto propone el monto; si no hay llave, el monto se escribe a mano y la foto igual se guarda. También se puede escanear el ticket renglón por renglón.
 4. **El saldo.** **Te deben** y **debes**, por grupo, por amigo y en total. Cada grupo puede simplificar las deudas para que haya menos transferencias.
-5. **Cobrar con CoDi.** Quien debe toca **Pagar con CoDi** o quien cobra toca **Cobrar con CoDi**. El push sale con `POST /codi/pn` y el QR con `POST /codi/qr`. Si la CLABE ya está activa, el destino es esa cuenta. Si no, el cobro sale sin `bankAccountId` y llega a la cuenta de respaldo de Cáele. Si ya se pagaron por fuera, **Registrar pago en efectivo** mueve el saldo. El pago CoDi queda saldado cuando pey lo confirma y el monto coincide.
+5. **Cobrar con CoDi.** Quien debe toca **Pagar con CoDi** o quien cobra toca **Cobrar con CoDi**. El push sale con `POST /codi/pn` y el QR con `POST /codi/qr`, siempre con el `bankAccountId` de quien recibe. Si esa CLABE no está `ACTIVE`, el botón no sale y se puede registrar el pago en efectivo. Antes de cobrar, quien paga ve el nombre de quien recibe, los últimos 4 de su CLABE y el monto que verá el banco. El pago queda saldado cuando pey lo confirma y el monto coincide.
 
-Durante el Hackatón México 2026, cada cobro CoDi es de $0.01. El saldo del grupo se sigue viendo en pesos.
+Durante el Hackatón México 2026, cada cobro CoDi es de $0.01. El grupo sigue marcando el monto real como saldado.
 
 <p align="center">
   <img src="docs/readme/portada.png" alt="Portada de Cáele: Pon tu parte. Cobra la tuya." width="100%">
@@ -100,13 +100,12 @@ Requiere Node.js 22 o superior. Con los valores de `.env.example` no hace falta 
 
 ### Cobro en vivo, con un centavo
 
-Para el hackatón: `PEY_MODE=live`, `PEY_API_KEY` de la cuenta pey que ya tiene CLABE activa, y `DEMO_CHARGE_CENTS=1`. Cada cobro es de un centavo. `PEY_WEBHOOK_SECRET` es opcional: si no está, `/api/pey` ignora el aviso y no falla. El estado se consulta con `GET /transaction/{id}` y `GET /transaction/codi/qr/{id}` hasta que el cobro se paga o vence.
+Para el hackatón: `PEY_MODE=live`, `PEY_API_KEY` de la cuenta pey, `DEMO_CHARGE_CENTS=1` y `CRON_SECRET`. Cada cobro es de un centavo y siempre lleva el `bankAccountId` de quien recibe. Si la CLABE no está `ACTIVE`, el cobro no sale. `PEY_WEBHOOK_SECRET` es opcional: si no está, `/api/pey` ignora el aviso y no falla. El estado del pago se consulta con `GET /transaction/{id}` y `GET /transaction/codi/qr/{id}`.
 
-Sigue siendo una CLABE por persona cuando ya está activa: ese cobro manda `bankAccountId`. Si no hay CLABE activa (no está registrada, el id empieza con `mock_`, o Banxico todavía no la activa), el cobro sale **sin** `bankAccountId` y entra a la cuenta CoDi de la API key. En el pago, `bank_account_id` vacío significa ese destino. No hace falta otra columna.
-
-1. Quien quiera recibir en su banco registra la CLABE en **Tu cuenta**. Eso llama a `POST /bank-account`. La pantalla dice que está en validación, hasta 5 días hábiles. Al abrir **Tu cuenta** se consulta `GET /bank-account/{id}`.
-2. Hasta que pase a `ACTIVE`, los cobros de esa persona llegan a la cuenta de respaldo de Cáele. Solo quien cobra ve esa nota, en **Tu cuenta** y en su cobro. Quien paga no la ve.
-3. `DEMO_CHARGE_CENTS=1` cobra un centavo en el banco y el grupo sigue viendo el monto en pesos. La app no lo anuncia como demo. Quítala solo cuando ya no quieras cobrar un centavo.
+1. Quien quiera recibir registra la CLABE en **Tu cuenta**. Eso llama a `POST /bank-account` y queda en validación, hasta 5 días hábiles.
+2. `GET /api/cron/clabe-status` (también acepta POST) pide `Authorization: Bearer $CRON_SECRET`. Sin el secreto responde 503; con uno distinto, 401. Busca cuentas `pending` o `processing` y consulta `GET /bank-account/{id}`. El cron no vive en este repo: Railway llama esa URL. Al abrir **Tu cuenta** se hace la misma consulta, como mucho cada 3 minutos.
+3. Cuando pasa a `ACTIVE`, la pantalla dice que ya se puede cobrar con CoDi. Si queda en `ERROR`, pide registrarla otra vez.
+4. `DEMO_CHARGE_CENTS=1` cobra un centavo en el banco. Quien paga ve ese monto y los últimos 4 de la CLABE antes de confirmar. Quítala solo cuando ya no quieras cobrar un centavo.
 
 Un cobro dura 360 segundos, lo más corto que pey acepta.
 
