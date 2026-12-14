@@ -5,16 +5,19 @@ import { firstName, initials } from "@/components/expense-form-model";
 import { CopyButton } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import type { PickablePerson } from "@/lib/people/pick";
 import type { FormState } from "@/server/actions";
 import { MemberForm } from "./member-form";
 
 export function GroupPeople({
   people,
+  suggestions,
   meId,
   inviteUrl,
   action,
 }: {
   people: { id: string; displayName: string; profileId: string | null }[];
+  suggestions: PickablePerson[];
   meId: string;
   inviteUrl: string;
   action: (state: FormState, formData: FormData) => Promise<FormState>;
@@ -44,9 +47,13 @@ export function GroupPeople({
             <DialogContent className="top-auto! right-0! bottom-0! left-0! max-h-[85dvh] w-full! max-w-none! translate-none! overflow-y-auto rounded-t-2xl rounded-b-none pb-6 sm:top-1/2! sm:right-auto! sm:bottom-auto! sm:left-1/2! sm:w-full! sm:max-w-md! sm:translate-x-[-50%]! sm:translate-y-[-50%]! sm:rounded-2xl sm:pb-4">
               <DialogHeader>
                 <DialogTitle>Agregar persona</DialogTitle>
-                <DialogDescription>Alguien que todavía no está. Con correo o celular puede reclamar su lugar.</DialogDescription>
+                <DialogDescription>
+                  {suggestions.length > 0
+                    ? "Elige a alguien que ya conoces, o escribe nombre y celular."
+                    : "Con correo o celular puede reclamar su lugar."}
+                </DialogDescription>
               </DialogHeader>
-              <MemberForm action={action} />
+              <MemberForm action={action} people={suggestions} active={open} />
             </DialogContent>
           </Dialog>
         </div>

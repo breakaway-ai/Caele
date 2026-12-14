@@ -2,20 +2,24 @@
 
 import { useState } from "react";
 import { useActionState } from "react";
-import { addFriendAction } from "@/server/actions";
+import { PersonDraftFields } from "@/components/person-draft-fields";
 import { PendingButton } from "@/components/pending-button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { needsContact, type PickablePerson } from "@/lib/people/pick";
+import { addFriendAction } from "@/server/actions";
 
-export function AddFriendForm() {
+export function AddFriendForm({ people = [] }: { people?: PickablePerson[] }) {
   const [state, action] = useActionState(addFriendAction, { error: "" });
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
   const [localError, setLocalError] = useState("");
 
   function guard(event: React.FormEvent<HTMLFormElement>) {
-    if (email.trim() || phone.trim()) {
+    const data = new FormData(event.currentTarget);
+    if (
+      !needsContact({
+        personId: String(data.get("personId") ?? ""),
+        email: String(data.get("email") ?? ""),
+        phone: String(data.get("phone") ?? ""),
+      })
+    ) {
       setLocalError("");
       return;
     }
@@ -33,20 +37,7 @@ export function AddFriendForm() {
           {error}
         </p>
       ) : null}
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="name">Nombre</Label>
-        <Input id="name" name="name" required value={name} onChange={(event) => setName(event.target.value)} />
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="email">Correo</Label>
-          <Input id="email" name="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="phone">Celular</Label>
-          <Input id="phone" name="phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-        </div>
-      </div>
+      <PersonDraftFields people={people} idPrefix="friend" />
       <PendingButton className="h-11" idle="Agregar" busy="Guardando…" />
     </form>
   );

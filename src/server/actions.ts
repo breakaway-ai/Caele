@@ -12,7 +12,7 @@ import { createSupabaseProfile, refreshClabe, registerAccount, saveAccount, save
 import { db, isNextRedirect, messageOf } from "@/lib/service/common";
 import { removeExpense, saveExpense, type ExpenseInput } from "@/lib/service/expenses";
 import { addMember, createGroup, joinByInvite, setSimplify } from "@/lib/service/groups";
-import { addFriend, normalizeEmail, readContact } from "@/lib/service/people";
+import { addFriend, normalizeEmail, personFromForm } from "@/lib/service/people";
 import { debtInContext, recordCash, simulatePaymentFor, startCodi } from "@/lib/service/payments";
 import { refreshApp } from "@/lib/service/refresh";
 import { toPhone10 } from "@/lib/domain/phone";
@@ -143,12 +143,7 @@ export async function createGroupAction(_prev: FormState, formData: FormData): P
 export async function addMemberAction(groupId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const profile = await requireProfile();
   try {
-    const contact = readContact({
-      name: String(formData.get("name") ?? ""),
-      email: String(formData.get("email") ?? ""),
-      phone: String(formData.get("phone") ?? ""),
-    });
-    await addMember(profile, groupId, contact);
+    await addMember(profile, groupId, personFromForm(formData));
   } catch (error) {
     if (isNextRedirect(error)) throw error;
     return { error: messageOf(error) };
@@ -160,12 +155,7 @@ export async function addMemberAction(groupId: string, _prev: FormState, formDat
 export async function addFriendAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const profile = await requireProfile();
   try {
-    const contact = readContact({
-      name: String(formData.get("name") ?? ""),
-      email: String(formData.get("email") ?? ""),
-      phone: String(formData.get("phone") ?? ""),
-    });
-    const person = await addFriend(profile, contact);
+    const person = await addFriend(profile, personFromForm(formData));
     refreshApp(null, "people");
     redirect(`/app/amigos/${person.id}`);
   } catch (error) {

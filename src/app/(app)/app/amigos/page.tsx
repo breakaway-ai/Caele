@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/current";
 import { homeFor } from "@/lib/service/home";
+import { knownFriends } from "@/lib/service/people";
 import { Money } from "@/components/money";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { AddFriendForm } from "./add-friend-form";
@@ -17,9 +18,17 @@ export default function AmigosPage() {
       <Suspense fallback={<PageSkeleton />}>
         <FriendList />
       </Suspense>
-      <AddFriendForm />
+      <Suspense fallback={<AddFriendForm />}>
+        <AddFriendSection />
+      </Suspense>
     </div>
   );
+}
+
+async function AddFriendSection() {
+  const profile = await requireProfile();
+  const people = await knownFriends(profile, { excludeFriends: true });
+  return <AddFriendForm people={people} />;
 }
 
 async function FriendList() {
