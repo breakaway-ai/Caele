@@ -1,6 +1,6 @@
 import type { Activity, Group, GroupMember, Profile } from "@/lib/data/types";
 import { AppError, db, requireGroupAccess } from "./common";
-import { ensurePerson, findOrCreatePerson } from "./people";
+import { ensurePerson, resolvePerson, type PersonPick } from "./people";
 
 function token() {
   return crypto.randomUUID().replace(/-/g, "").slice(0, 16);
@@ -39,13 +39,10 @@ export async function createGroup(profile: Profile, name: string) {
   return group;
 }
 
-export async function addMember(
-  profile: Profile,
-  groupId: string,
-  input: { name: string; email: string | null; phone10: string | null },
-) {
+export async function addMember(profile: Profile, groupId: string, input: PersonPick) {
   const { person: me, group } = await requireGroupAccess(profile, groupId);
-  const person = await findOrCreatePerson(input);
+  const person = await resolvePerson(profile, input);
+  if (person.id === me.id) throw new AppError("Esa persona eres tú.");
   if (await db().memberInGroup(groupId, person.id)) throw new AppError(`${person.displayName} ya está en el grupo.`);
   const now = new Date().toISOString();
   await db().insertMember({

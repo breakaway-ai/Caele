@@ -7,6 +7,7 @@ import { formatDay } from "@/lib/domain/time";
 import { formatMXN } from "@/lib/domain/money";
 import { AppError, db } from "@/lib/service/common";
 import { groupDetail } from "@/lib/service/home";
+import { knownFriends } from "@/lib/service/people";
 import { codiBlock, codiBlockNote } from "@/lib/service/payments";
 import { appUrl } from "@/lib/env";
 import { Money } from "@/components/money";
@@ -34,6 +35,10 @@ export default async function GroupPage({
     throw error;
   }
   const { group, people, expenses, payments, payers, shares } = data;
+  const suggestions = await knownFriends(
+    profile,
+    { excludePersonIds: people.map((person) => person.id) },
+  );
   const card = data.card;
   const me = data.me;
   const name = (personId: string) => people.find((person) => person.id === personId)?.displayName ?? "Alguien";
@@ -93,6 +98,7 @@ export default async function GroupPage({
 
       <GroupPeople
         people={people.map((person) => ({ id: person.id, displayName: person.displayName, profileId: person.profileId }))}
+        suggestions={suggestions}
         meId={me.id}
         inviteUrl={`${appUrl()}/unirse/${group.inviteToken}`}
         action={addMemberAction.bind(null, group.id)}

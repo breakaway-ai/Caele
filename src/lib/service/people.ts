@@ -1,6 +1,9 @@
 import type { Person, Profile } from "@/lib/data/types";
 import { toPhone10 } from "@/lib/domain/phone";
+import type { PickablePerson } from "@/lib/people/pick";
 import { AppError, db } from "./common";
+
+export type PersonPick = { personId: string } | { name: string; email: string | null; phone10: string | null };
 
 export function normalizeEmail(raw: string): string | null {
   const email = raw.trim().toLowerCase();
@@ -123,9 +126,9 @@ export function readContact(form: { name: string; email: string; phone: string }
   return { name: form.name, email, phone10 };
 }
 
-export async function addFriend(profile: Profile, input: { name: string; email: string | null; phone10: string | null }) {
+export async function addFriend(profile: Profile, input: PersonPick) {
   const me = await ensurePerson(profile);
-  const person = await findOrCreatePerson(input);
+  const person = await resolvePerson(profile, input);
   if (person.id === me.id) throw new AppError("Esa persona eres tú.");
   const now = new Date().toISOString();
   await db().insertFriendship({ ownerId: profile.id, personId: person.id, createdAt: now });
@@ -133,4 +136,72 @@ export async function addFriend(profile: Profile, input: { name: string; email: 
     await db().insertFriendship({ ownerId: person.profileId, personId: me.id, createdAt: now });
   }
   return person;
+}
+
+export function personFromForm(formData: { get(name: string): FormDataEntryValue | null }): PersonPick {
+  const personId = String(formData.get("personId") ?? "").trim();
+  if (personId) return { personId };
+  return readContact({
+    name: String(formData.get("name") ?? ""),
+    email: String(formData.get("email") ?? ""),
+    phone: String(formData.get("phone") ?? ""),
+  });
+}
+
+/**
+ * People this user already shares a group with, plus their own friendships.
+ * Ids are taken only from those rows, so someone from a group they don't belong to is never loaded.
+ */
+export async function knownFriends(
+  profile: Profile,
+  options?: { excludePersonIds?: readonly string[]; excludeFriends?: boolean },
+): Promise<PickablePerson[]> {
+  const me = await loadPerson(profile);
+  const { ids, friendIds } = await circle(profile, me.id);
+  const excluded = new Set(options?.excludePersonIds ?? []);
+  excluded.add(me.id);
+  if (options?.excludeFriends) {
+    for (const id of friendIds) excluded.add(id);
+  }
+  for (const id of excluded) ids.delete(id);
+  if (ids.size === 0) return [];
+  const people = await db().people([...ids]);
+  return people
+    .filter((person) => ids.has(person.id))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName, "es"))
+    .map((person) => ({
+      id: person.id,
+      name: person.displayName,
+      email: person.email,
+      phone10: person.phone10,
+    }));
+}
+
+export async function resolvePerson(profile: Profile, input: PersonPick): Promise<Person> {
+  if ("personId" in input) return requireKnownPerson(profile, input.personId);
+  return findOrCreatePerson(input);
+}
+
+async function requireKnownPerson(profile: Profile, personId: string): Promise<Person> {
+  const id = personId.trim();
+  const me = await loadPerson(profile);
+  if (!id) throw new AppError("Esa persona no está entre tus contactos.");
+  if (id === me.id) throw new AppError("Esa persona eres tú.");
+  const { ids } = await circle(profile, me.id);
+  if (!ids.has(id)) throw new AppError("Esa persona no está entre tus contactos.");
+  const person = await db().person(id);
+  if (!person) throw new AppError("Esa persona no está entre tus contactos.");
+  return person;
+}
+
+async function circle(profile: Profile, meId: string) {
+  const [groups, friendRows] = await Promise.all([db().groupsForPerson(meId), db().friendships(profile.id)]);
+  const memberships = groups.length ? await db().membersInGroups(groups.map((group) => group.id)) : [];
+  const ids = new Set<string>();
+  for (const member of memberships) ids.add(member.personId);
+  const friendIds = new Set(friendRows.map((row) => row.personId));
+  for (const id of friendIds) ids.add(id);
+  ids.delete(meId);
+  friendIds.delete(meId);
+  return { ids, friendIds };
 }

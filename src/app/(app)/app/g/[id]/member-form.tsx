@@ -2,20 +2,32 @@
 
 import { useState } from "react";
 import { useActionState } from "react";
-import type { FormState } from "@/server/actions";
+import { PersonDraftFields } from "@/components/person-draft-fields";
 import { PendingButton } from "@/components/pending-button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { needsContact, type PickablePerson } from "@/lib/people/pick";
+import type { FormState } from "@/server/actions";
 
-export function MemberForm({ action }: { action: (state: FormState, formData: FormData) => Promise<FormState> }) {
+export function MemberForm({
+  action,
+  people,
+  active,
+}: {
+  action: (state: FormState, formData: FormData) => Promise<FormState>;
+  people: PickablePerson[];
+  active?: boolean;
+}) {
   const [state, formAction] = useActionState(action, { error: "" });
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
   const [localError, setLocalError] = useState("");
 
   function guard(event: React.FormEvent<HTMLFormElement>) {
-    if (email.trim() || phone.trim()) {
+    const data = new FormData(event.currentTarget);
+    if (
+      !needsContact({
+        personId: String(data.get("personId") ?? ""),
+        email: String(data.get("email") ?? ""),
+        phone: String(data.get("phone") ?? ""),
+      })
+    ) {
       setLocalError("");
       return;
     }
@@ -31,18 +43,7 @@ export function MemberForm({ action }: { action: (state: FormState, formData: Fo
           {error}
         </p>
       ) : null}
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="member-name">Nombre</Label>
-        <Input id="member-name" name="name" required autoFocus value={name} onChange={(event) => setName(event.target.value)} />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="member-email">Correo</Label>
-        <Input id="member-email" name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="member-phone">Celular</Label>
-        <Input id="member-phone" name="phone" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-      </div>
+      <PersonDraftFields people={people} idPrefix="member" active={active} />
       <PendingButton className="h-11" idle="Agregar" busy="Agregando…" />
     </form>
   );
