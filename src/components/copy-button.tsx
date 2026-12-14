@@ -1,16 +1,27 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 
-export function CopyButton({ value, label, doneLabel = "¡Enlace copiado!" }: { value: string; label: string; doneLabel?: string }) {
+export function CopyButton({
+  value,
+  label,
+  doneLabel = "¡Enlace copiado!",
+  className = "",
+}: {
+  value: string;
+  label: string;
+  doneLabel?: string;
+  className?: string;
+}) {
   const [done, setDone] = useState(false);
   return (
     <>
       <Button
         type="button"
         variant="outline"
-        className="h-11"
+        className={cn("h-11", className)}
         onClick={async () => {
           await navigator.clipboard.writeText(value);
           setDone(true);

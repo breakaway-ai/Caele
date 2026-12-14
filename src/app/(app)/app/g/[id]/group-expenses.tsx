@@ -20,7 +20,9 @@ export type ExpenseRowModel = {
 
 export function GroupExpenses({ rows, back }: { rows: ExpenseRowModel[]; back: string }) {
   const [visible, remove] = useOptimistic(rows, (current: ExpenseRowModel[], id: string) => current.filter((row) => row.id !== id));
-  if (visible.length === 0) return <p className="text-sm text-muted-foreground">Todavía no hay gastos.</p>;
+  if (visible.length === 0) {
+    return <p className="rounded-2xl border border-dashed px-4 py-6 text-sm text-muted-foreground">Todavía no hay gastos.</p>;
+  }
   return (
     <ul className="flex flex-col gap-2">
       {visible.map((row) => (
